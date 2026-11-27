@@ -13,6 +13,7 @@
 #include <glm/gtx/hash.hpp>
 #include <optional>
 #include <vector>
+#include <array>
 
 #include "TerrainGenerator.h"
 #include "Voxel.h"
