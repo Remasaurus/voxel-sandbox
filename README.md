@@ -16,3 +16,8 @@ make -j
 ```shell
 ./voxel-sandbox
 ```
+### For wsl:
+GALLIUM_DRIVER=d3d12 MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA ./voxel-sandbox 
+
+### For windows:
+cmake -G "MinGW Makefiles" ..

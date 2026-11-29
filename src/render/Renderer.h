@@ -2,10 +2,13 @@
 
 #include "Camera.h"
 #include "Framebuffer.h"
-#include "Shader.h"
+#include "Shader.h" 
 #include "Buffer.h"
+#include "SkyBox.h"
 #include "../voxel/VoxelMap.h"
 #include "../Window.h"
+#include <glm/glm.hpp>
+
 
 void enable_opengl_debug();
 
@@ -26,6 +29,7 @@ public:
         int traversal_iterations = 0;
     } stats;
 
+
 private:
     void process_request_buffer();
     void allocate_brick_grid(unsigned new_render_distance);
@@ -35,6 +39,14 @@ private:
 
     Shader raycast_shader;
     Framebuffer raycast_framebuffer;
+
+    unsigned int skybox_shader_program;
+
+    SkyBox skybox;
+    Shader skybox_shader;
+    unsigned int cubemapTexture;
+
+    // Framebuffer skybox_framebuffer;
 
     VoxelMap& voxel_map_;
 

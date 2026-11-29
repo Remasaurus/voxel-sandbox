@@ -1,55 +1,31 @@
+#include <filesystem>
+#include <iostream>
+//#include <glm/glm.hpp>
 
-
-#include "libs.h"
+//#include "libs.h"
 
 // using
-// https://github.com/VictorGordan/opengl-tutorials/tree/main/YoutubeOpenGL%2019%20-%20Cubemaps%20%26%20Skyboxes
+// https://github.com/VictorGordan/opengl-tutorials/tree/main/YoutubeOpenGL%2019%20-%20Cubemaps%20%26%20Skyboxes 
+// and
+// https://learnopengl.com/Advanced-OpenGL/Cubemaps
 
 class SkyBox {
-public:
-void
+    public:
+    void initialize(unsigned int &cubemapTexture);
 
-    private : unsigned int skyboxVAO,
-              skyboxVBO,
-              skyboxEBO;
+    private: 
+    void create_buffers();
+    void load_textures();
+    
+    unsigned int skyboxTexture;
 
     // All the faces of the cubemap
     std::string facesCubemap[6] = {
-        "/skybox_images/skybox-img.png", // right
-        "/skybox_images/skybox-img.png", // left
-        "/skybox_images/skybox-top.png", // top
-        "/skybox_images/skybox-bot.png", // bottom
-        "/skybox_images/skybox-img.png", // front
-        "/skybox_images/skybox-img.png", // back
+        "skybox_images/px.png", // right
+        "skybox_images/nx.png", // left
+        "skybox_images/py.png", // top
+        "skybox_images/ny.png", // bottom
+        "skybox_images/pz.png", // front
+        "skybox_images/nz.png"  // back
     };
-
-    float skyboxVertices[] = {                     // Coordinates
-                              -1.0f, -1.0f, 1.0f,  //        7--------6
-                              1.0f,  -1.0f, 1.0f,  //       /|       /|
-                              1.0f,  -1.0f, -1.0f, //      4--------5 |
-                              -1.0f, -1.0f, -1.0f, //      | |      | |
-                              -1.0f, 1.0f,  1.0f,  //      | 3------|-2
-                              1.0f,  1.0f,  1.0f,  //      |/       |/
-                              1.0f,  1.0f,  -1.0f, //      0--------1
-                              -1.0f, 1.0f,  -1.0f
-    };
-
-    unsigned int skyboxIndices[] = {
-        // Right
-        1, 2, 6, 6, 5, 1,
-        // Left
-        0, 4, 7, 7, 3, 0,
-        // Top
-        4, 5, 6, 6, 7, 4,
-        // Bottom
-        0, 3, 2, 2, 1, 0,
-        // Back
-        0, 1, 5, 5, 4, 0,
-        // Front
-        3, 7, 6, 6, 2, 3
-    };
-
-    void create_buffers();
-    void create_texture();
-    void attach_texture();
-}
+};

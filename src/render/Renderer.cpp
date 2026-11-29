@@ -12,6 +12,7 @@ Renderer::Renderer(VoxelMap& voxel_map): voxel_map_(voxel_map) {
     blit_shader =
         create_pixel_shader("resources/blit.vert", "resources/blit.frag");
 
+    skybox_shader = create_pixel_shader("resources/skybox.vert", "resources/skybox.frag");
     raycast_shader = create_compute_shader("resources/raycast.comp");
     upload_shader = create_compute_shader("resources/upload.comp");
 
@@ -39,6 +40,9 @@ Renderer::Renderer(VoxelMap& voxel_map): voxel_map_(voxel_map) {
     upload_buffer = Buffer(upload_buffer_byte_count);
     upload_buffer.bind_buffer_base(5);
     upload_buffer_data.reserve(max_requests_per_frame);
+
+    // Initialize skybox
+    skybox.initialize(cubemapTexture);
 
     Log::info("Renderer has been setup");
 }
@@ -86,7 +90,7 @@ void Renderer::render(const Window& window, const Camera &camera) {
         allocate_brick_grid(camera.render_distance);
     }
 
-    glClearColor(1, 0.4, 0.8, 1);
+    glClearColor(1, 0.0, 0.8, 1);
     glClear(GL_COLOR_BUFFER_BIT);
 
     // Raycast voxel
@@ -101,6 +105,9 @@ void Renderer::render(const Window& window, const Camera &camera) {
     raycast_framebuffer.as_texture().bind_image_texture(0, GL_WRITE_ONLY, GL_RGBA32F);
     glDispatchCompute(camera.size.x, camera.size.y, 1);
 
+    // color
+    
+    
     // glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
     glMemoryBarrier(GL_ALL_BARRIER_BITS);
 
@@ -115,4 +122,31 @@ void Renderer::render(const Window& window, const Camera &camera) {
     blit_shader.set_uniform("scene", int(0));
     glBindVertexArray(empty_vao);
     glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    // skybox
+    skybox.initialize(cubemapTexture);
+
+    glDepthFunc(GL_LEQUAL);  // change depth function so depth test passes when values are equal to depth buffer's content
+    skybox_shader.use();
+    glm::mat4 view = glm::mat4(glm::mat3(camera.view())); // remove translation from the view matrix    
+    glm::mat4 projection =  camera.projection();
+    skybox_shader.set_uniform("view", view);
+    skybox_shader.set_uniform("projection", projection);
+    // skybox cube
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, cubemapTexture);
+    glDrawArrays(GL_TRIANGLES, 0, 36);
+    glBindVertexArray(0);
+    glDepthFunc(GL_LESS); // set depth function back to default
+
+
+    // // update shader uniform
+    // double  timeValue = glfwGetTime();
+    // float greenValue = static_cast<float>(sin(timeValue) / 2.0 + 0.5);
+    // int vertexColorLocation = glGetUniformLocation(skybox_shader_program, "ourColor");
+    // glUniform4f(vertexColorLocation, 0.0f, greenValue, 0.0f, 1.0f);
+    // glDrawArrays(GL_TRIANGLES, 0, 3);
+
+ 
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 }
