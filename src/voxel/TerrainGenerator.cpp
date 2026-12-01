@@ -4,7 +4,7 @@
 Brick TerrainGenerator::get_brick(const glm::ivec3& pos) {
     glm::ivec3 voxel_min = pos << BrickIndexer::shift;
     Brick output_brick;
-    if(voxel_min.y > ground_y) {
+    if(voxel_min.y >= ground_y) {
         output_brick.voxels.fill({0});
     } else {
         fill_ground(&output_brick, voxel_min);

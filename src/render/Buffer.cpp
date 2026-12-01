@@ -3,10 +3,14 @@
 #include <glad/gl.h>
 #include <utility>
 
-Buffer::Buffer(unsigned buffer_size): buffer_size_(buffer_size) {
+Buffer::Buffer(unsigned buffer_size, unsigned usage): buffer_size_(buffer_size) {
+    if (!usage) {
+        usage = GL_DYNAMIC_STORAGE_BIT;
+    }
+
     glCreateBuffers(1, &buffer);
     glNamedBufferStorage(
-        buffer, buffer_size, nullptr, GL_DYNAMIC_STORAGE_BIT
+        buffer, buffer_size, nullptr, usage
     );
 }
 
@@ -21,6 +25,20 @@ Buffer& Buffer::operator=(Buffer && rhs) {
     buffer_size_ = std::exchange(rhs.buffer_size_, 0);
 
     return *this;
+}
+
+void Buffer::copy_from(Buffer& buf) {
+    assert(buffer);
+    assert(buf.buffer);
+
+    auto min_size = std::min(buf.buffer_size_, buffer_size_);
+    glCopyNamedBufferSubData(
+        buf.buffer,
+        buffer,
+        0,
+        0,
+        min_size
+    );
 }
 
 void Buffer::bind(unsigned target) {
@@ -38,6 +56,7 @@ void Buffer::write(unsigned offset, unsigned size, const void* data) {
 void Buffer::read(unsigned offset, unsigned size, void* data) {
     assert(buffer);
     assert(offset + size <= buffer_size_);
+    assert(static_cast<int>(size) > 0);
     glGetNamedBufferSubData(
         buffer, offset, size, data
     );

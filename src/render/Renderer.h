@@ -8,7 +8,7 @@
 #include "../voxel/VoxelMap.h"
 #include "../Window.h"
 #include <glm/glm.hpp>
-
+#include "GpuAllocator.h"
 
 void enable_opengl_debug();
 
@@ -32,10 +32,12 @@ public:
 
 private:
     void process_request_buffer();
-    void allocate_brick_grid(unsigned new_render_distance);
-
+    void process_dirty_sectors();
+    void sync_upload_buffer();
+    void allocate_chunk_grid(unsigned new_render_distance);
 
     unsigned render_distance = 0;
+    glm::ivec3 camera_chunk_pos{};
 
     Shader raycast_shader;
     Framebuffer raycast_framebuffer;
@@ -53,25 +55,40 @@ private:
     Shader blit_shader;
     unsigned empty_vao;
 
-    Shader upload_shader;
-
-    struct Request {
-        glm::ivec3 pos;
+    // Voxel data
+    struct ChunkElement {
+        std::uint32_t brick_mask[2]; // std::uint64_t would add 4 bytes padding.
+        std::uint32_t base_pointer: 28;
+        std::uint32_t loaded: 1;
+        std::uint32_t requested: 1;
+        std::uint32_t lod: 2;
     };
-
-    struct BrickMapElement {
-        std::uint32_t solid_mask[16];
-        std::uint32_t voxel_offset;
-    };
-
+    static_assert(sizeof(ChunkElement) == 12);
 
     Buffer chunk_grid;
-    Buffer brick_grid;
-    Buffer brick_map;
-    Buffer voxel_data;
-    Buffer request_buffer;
-    std::vector<Request> request_buffer_data;
+    GpuAllocator voxel_allocator;
 
-    Buffer upload_buffer;
-    std::vector<BrickMapElement> upload_buffer_data;
+    // streaming resources
+    struct ChunkUpdateInfo {
+        std::uint32_t brick_mask[2];
+        std::uint32_t lod: 2;
+        std::uint32_t requested: 1;
+        std::uint32_t loaded: 1;
+        std::uint32_t base_pointer: 28;
+        std::uint32_t voxel_base_pointer;
+    };
+    static_assert(sizeof(ChunkUpdateInfo) == 16);
+
+    struct Request {
+        unsigned index;
+    };
+
+    Buffer request_buffer;
+    std::vector<Request> request_buffer_staging;
+
+    Shader upload_shader;
+    Buffer upload_voxel_buffer;
+    Buffer upload_chunk_buffer;
+    std::vector<Voxel> upload_voxel_buffer_staging;
+    std::vector<ChunkUpdateInfo> upload_chunk_buffer_staging;
 };

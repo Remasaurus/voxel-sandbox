@@ -2,38 +2,70 @@
 
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
 
-
-struct Brick {
-    uint solid_mask[16]; // 16 uints * 4bytes_per_uint * 8_bits_per_byte = 512 flags
-    uint voxel_offset;
+struct Chunk {
+    uint brick_mask[2];
+    uint ptr_load_req_lod;
 };
 
-
-layout(std430, binding = 0) writeonly buffer ChunkGrid {
-    uint chunk_grid[];
+layout(std430, binding = 1) writeonly buffer ChunkGrid {
+    Chunk chunk_grid[];
 };
 
-layout(std430, binding = 1) writeonly buffer BrickGrid {
-    uint brick_grid[];
+layout(std430, binding = 2) writeonly buffer VoxelBuffer {
+    uint voxel_buffer[];
 };
 
-layout(std430, binding = 2) writeonly buffer BrickMap {
-    Brick brick_map[];
-};
-
-layout(std430, binding = 3) writeonly buffer VoxelData {
-    uint voxel_data[];
+struct Request {
+    uint chunk_index;
 };
 
 layout(std430, binding = 4) readonly buffer RequestBuffer {
-    uint count;
-    int request_buffer[];
+    uint request_count;
+    Request request_buffer[];
+};
+
+struct ChunkUpdateInfo {
+    uint brick_mask[2];
+    uint ptr_load_req_lod;
+    uint upload_voxel_base_pointer;
 };
 
 layout(std430, binding = 5) readonly buffer UploadBuffer {
-    int uploads;
+    ChunkUpdateInfo upload_buffer[];
+};
+
+layout(std430, binding = 6) readonly buffer UploadVoxelBuffer {
+    uint upload_voxel_buffer[];
 };
 
 void main() {
+    uint idx = gl_WorkGroupID.x;
+    uint chunk_idx = request_buffer[idx].chunk_index;
 
+    uint brick_mask0 = upload_buffer[idx].brick_mask[0];
+    uint brick_mask1 = upload_buffer[idx].brick_mask[1];
+
+    chunk_grid[chunk_idx].brick_mask[0] = brick_mask0;
+    chunk_grid[chunk_idx].brick_mask[1] = brick_mask1;
+    chunk_grid[chunk_idx].ptr_load_req_lod = upload_buffer[idx].ptr_load_req_lod;
+
+
+    uint base_pointer = upload_buffer[idx].ptr_load_req_lod  >> 4;
+    uint loaded = upload_buffer[idx].ptr_load_req_lod & 8; // 0b100
+    uint lod = upload_buffer[idx].ptr_load_req_lod & 3; // 0b11
+    // if (loaded != 0) return;
+
+    uint brick_count = bitCount(brick_mask0) + bitCount(brick_mask1);
+    uint brick_stride_bytes = 1 << (lod * 3);
+    uint brick_stride_uint = brick_stride_bytes / 4;
+
+    uint copy_count = brick_stride_uint * brick_count;
+
+    uint upload_base_pointer = upload_buffer[idx].upload_voxel_base_pointer;
+
+    for (uint i = 0; i < copy_count; i++) {
+        voxel_buffer[base_pointer + i] = upload_voxel_buffer[upload_base_pointer + i];
+    }
 }
+
+

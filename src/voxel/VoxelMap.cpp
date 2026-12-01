@@ -1,20 +1,10 @@
 #include "VoxelMap.h"
 #include <algorithm>
 #include <glm/gtx/norm.hpp>
+#include "../Log.h"
 
 VoxelMap::VoxelMap(TerrainGenerator& generator)
     : terrain_generator(generator) {}
-
-void create_solid_mask(const Brick& brick, std::uint32_t* dest) {
-    // i < 16
-    for (unsigned i = 0; i < Brick::num_voxels / 32; i++) {
-        std::uint32_t mask = 0;
-        for (unsigned j = 0; j < 32; j++) {
-            mask |= static_cast<unsigned>(brick.voxels[j + i * 32].data != 0) << j;
-        }
-        dest[i] = mask;
-    }
-}
 
 Brick &Chunk::at(std::uint8_t index) {
     std::uint8_t slot = brick_indices[index];
@@ -31,6 +21,15 @@ bool Chunk::exists(std::uint8_t index) {
     return brick_indices[index] != invalid_index;
 }
 
+bool Brick::is_empty() {
+    for (unsigned i = 0; i < num_voxels; i++) {
+        if (voxels[i].data != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
 Chunk::Chunk() { brick_indices.fill(invalid_index); }
 
 void VoxelMap::mark_brick_dirty(const glm::ivec3& brick_pos) {
@@ -38,18 +37,37 @@ void VoxelMap::mark_brick_dirty(const glm::ivec3& brick_pos) {
     if (!brick.dirty) return;
 
     brick.dirty = true;
-    dirty_bricks.emplace_back(brick_pos, brick);
+    // dirty_bricks.emplace_back(brick_pos, brick);
 }
 
-Chunk &VoxelMap::get_sector(const glm::ivec3 &pos) {
+Chunk &VoxelMap::get_chunk(const glm::ivec3 &pos) {
     // TODO: Initialize using some kind of TerrainGenerator
-    return sectors[pos];
+    auto result = chunks.find(pos);
+    if (result != chunks.end()) {
+        return result->second;
+    }
+
+    glm::ivec3 brick_pos = pos << ChunkIndexer::shift;
+
+    Chunk chunk;
+    for (int z = 0; z < ChunkIndexer::max_length; z++) {
+        for (int y = 0; y < ChunkIndexer::max_length; y++) {
+            for (int x = 0; x < ChunkIndexer::max_length; x++) {
+                Brick brick = terrain_generator.get_brick(brick_pos | glm::ivec3(x, y, z));
+                if (brick.is_empty()) continue;
+
+                chunk.at(ChunkIndexer::to_index(x, y, z)) = std::move(brick);
+            }
+        }
+    }
+
+    return chunks.insert({pos, chunk}).first->second;
 }
 
 
 Brick &VoxelMap::get_brick(const glm::ivec3 &pos) {
-    Chunk &sector = get_sector(pos >> ChunkIndexer::shift);
-    return sector.at(ChunkIndexer::to_index(pos));
+    Chunk &chunk = get_chunk(pos >> ChunkIndexer::shift);
+    return chunk.at(ChunkIndexer::to_index(pos));
 }
 
 Voxel VoxelMap::get(const glm::ivec3 &pos) {
@@ -64,9 +82,9 @@ void VoxelMap::set(const glm::ivec3 &pos, Voxel voxel) {
 
 int VoxelMap::step_level(const glm::ivec3 &pos) {
     int k = ChunkIndexer::shift + BrickIndexer::shift;
-    auto result = sectors.find(pos >> k);
+    auto result = chunks.find(pos >> k);
 
-    if (result == sectors.end()) {
+    if (result == chunks.end()) {
         return k;
     }
 

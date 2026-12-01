@@ -1,6 +1,6 @@
+#include <cstring>
 #include <glad/gl.h>
 #include <imgui.h>
-#include <iterator>
 
 #include "Renderer.h"
 #include "../Log.h"
@@ -9,48 +9,53 @@ Renderer::Renderer(VoxelMap& voxel_map): voxel_map_(voxel_map) {
     Log::info("Initializing shaders");
     glCreateVertexArrays(1, &empty_vao);
 
-    blit_shader =
-        create_pixel_shader("resources/blit.vert", "resources/blit.frag");
-
     skybox_shader = create_pixel_shader("resources/skybox.vert", "resources/skybox.frag");
+    blit_shader = create_pixel_shader("resources/blit.vert", "resources/blit.frag");
     raycast_shader = create_compute_shader("resources/raycast.comp");
     upload_shader = create_compute_shader("resources/upload.comp");
 
-    // Initialize brick_grid
-    unsigned full_render_length = 2 * render_distance;
-    unsigned brick_grid_cell_count = full_render_length * full_render_length * full_render_length;
-    unsigned brick_grid_byte_count = brick_grid_cell_count * 4;
-    brick_grid = Buffer(brick_grid_byte_count);
-
-    std::vector<std::uint32_t> grid_pointers(brick_grid_cell_count, 1);
-    brick_grid.write(grid_pointers);
-    brick_grid.bind_buffer_base(1);
-    Log::info("Brick grid is {} bytes ({} MiB)", brick_grid_byte_count, brick_grid_byte_count / (1024 * 1024));
-
     // Initialize request_buffer
     unsigned request_buffer_byte_count = max_requests_per_frame * sizeof(Request) + 4; // 4 is for count
-    request_buffer = Buffer(request_buffer_byte_count);
+    request_buffer = Buffer(request_buffer_byte_count, GL_CLIENT_STORAGE_BIT | GL_DYNAMIC_STORAGE_BIT);
     request_buffer.bind_buffer_base(4);
-    request_buffer_data.reserve(max_requests_per_frame);
+    request_buffer_staging.reserve(max_requests_per_frame);
     std::uint32_t zero = 0;
     request_buffer.write(0, sizeof(zero), &zero);
 
     // Initialize upload_buffer
-    unsigned upload_buffer_byte_count = max_requests_per_frame * sizeof(BrickMapElement) + 4;
-    upload_buffer = Buffer(upload_buffer_byte_count);
-    upload_buffer.bind_buffer_base(5);
-    upload_buffer_data.reserve(max_requests_per_frame);
+    unsigned upload_buffer_byte_count = max_requests_per_frame * sizeof(ChunkUpdateInfo) + 4;
+    upload_chunk_buffer = Buffer(upload_buffer_byte_count);
+    upload_chunk_buffer.bind_buffer_base(5);
+    upload_chunk_buffer_staging.reserve(max_requests_per_frame);
 
     // Initialize skybox
-    skybox.initialize(cubemapTexture);
+    // skybox.initialize(cubemapTexture);
 
     Log::info("Renderer has been setup");
 }
 
 Renderer::~Renderer() {}
 
-void Renderer::allocate_brick_grid(unsigned new_render_distance) {
+void Renderer::allocate_chunk_grid(unsigned new_render_distance) {
     render_distance = new_render_distance;
+
+    // Initialize chunks
+    unsigned full_render_length = 2 * render_distance + 1;
+    unsigned chunk_grid_cell_count = full_render_length * full_render_length * full_render_length;
+
+    unsigned chunk_grid_byte_count = chunk_grid_cell_count * sizeof(ChunkElement);
+    chunk_grid = Buffer(chunk_grid_byte_count);
+
+    // Fill with default data
+    std::vector<ChunkElement> chunk_grid_staging(chunk_grid_cell_count, ChunkElement{});
+    chunk_grid.write(chunk_grid_staging);
+    chunk_grid.bind_buffer_base(1);
+
+    Log::info("Chunk grid is {} bytes ({} MiB)", chunk_grid_byte_count, chunk_grid_byte_count / (1024 * 1024));
+}
+
+void Renderer::process_dirty_sectors() {
+
 }
 
 void Renderer::process_request_buffer() {
@@ -62,22 +67,66 @@ void Renderer::process_request_buffer() {
         return;
     }
 
-    request_buffer_data.resize(request_count);
-    request_buffer.read(0, request_count * sizeof(Request), request_buffer_data.data());
+    Log::info("Requested {} chunks", request_count);
 
-    upload_buffer_data.resize(request_count);
+    request_buffer_staging.resize(request_count);
+    request_buffer.read(sizeof(request_count), request_count * sizeof(Request), request_buffer_staging.data());
+
+    Log::info("Requested {} bytes", request_count * sizeof(Request));
+    Log::info("Requested {}", request_buffer_staging.front().index);
+
+    upload_chunk_buffer_staging.resize(request_count);
+    upload_voxel_buffer_staging.clear();
     for (unsigned i = 0; i < request_count; i++) {
-        Brick& brick = voxel_map_.get_brick(request_buffer_data[i].pos);
-        create_solid_mask(brick, upload_buffer_data[i].solid_mask);
-        upload_buffer_data[i].voxel_offset = 0;
-    }
-    upload_buffer.write(0, request_count * sizeof(BrickMapElement), upload_buffer_data.data());
+        unsigned index = request_buffer_staging[i].index;
+        glm::ivec3 relative_pos = ChunkIndexer::to_pos(index);
+        glm::ivec3 pos = camera_chunk_pos + relative_pos - glm::ivec3(static_cast<int>(render_distance));
+        Chunk& chunk = voxel_map_.get_chunk(pos);
 
+        ChunkUpdateInfo& info = upload_chunk_buffer_staging[i];
+
+        std::uint64_t mask = chunk.insert(
+            std::back_inserter(upload_voxel_buffer_staging), info.lod
+        );
+        std::memcpy(info.brick_mask, &mask, sizeof(mask));
+
+        // TODO: allocate only neccesary
+        info.base_pointer = voxel_allocator.get_base(index, 512 * 64); 
+
+        // int dist = glm::length2(previous_camera_chunk - request_buffer_staging[i].pos);
+        info.loaded = 1;
+        info.requested = 0;
+        info.lod = 3;
+        info.voxel_base_pointer = upload_voxel_buffer_staging.size();
+    }
+
+    // reset count
     std::uint32_t zero = 0;
     request_buffer.write(0, sizeof(zero), &zero);
+}
 
-    // upload_shader.use();
-    // glDispatchCompute(request_count, 1, 1);
+void Renderer::sync_upload_buffer() {
+    if (upload_chunk_buffer_staging.size()) {
+        upload_chunk_buffer.write(upload_chunk_buffer_staging);
+        int x = upload_chunk_buffer_staging.front().loaded;
+        Log::info("{}", x);
+
+        if (!upload_voxel_buffer_staging.empty()) {
+
+            if (upload_voxel_buffer.size() < upload_voxel_buffer_staging.size()) {
+                upload_voxel_buffer = Buffer(std::bit_ceil(upload_voxel_buffer_staging.size()));
+
+                upload_voxel_buffer.bind_buffer_base(6);
+            }
+
+            upload_voxel_buffer.write(upload_voxel_buffer_staging);
+        }
+
+        upload_shader.use();
+        glDispatchCompute(upload_chunk_buffer_staging.size(), 1, 1);
+        upload_chunk_buffer_staging.clear();
+        upload_voxel_buffer_staging.clear();
+    }
 }
 
 void Renderer::render(const Window& window, const Camera &camera) {
@@ -86,8 +135,13 @@ void Renderer::render(const Window& window, const Camera &camera) {
         raycast_framebuffer.resize(camera.size.x, camera.size.y);
     }
 
+    glm::ivec3 camera_chunk = glm::ivec3(camera.position) >> (ChunkIndexer::shift + BrickIndexer::shift);
+    // if (previous_camera_chunk == camera_chunk) {
+    //
+    // }
+
     if (camera.render_distance != render_distance) {
-        allocate_brick_grid(camera.render_distance);
+        allocate_chunk_grid(camera.render_distance);
     }
 
     glClearColor(1, 0.0, 0.8, 1);
@@ -100,18 +154,19 @@ void Renderer::render(const Window& window, const Camera &camera) {
     raycast_shader.set_uniform("y_axis", camera.up);
     raycast_shader.set_uniform("dir", camera.front);
     raycast_shader.set_uniform("focal_length", 1 / std::tanf(0.5 * glm::radians(camera.fov)));
-    raycast_shader.set_uniform("render_distance", unsigned(render_distance * 8));
+    raycast_shader.set_uniform("render_distance", render_distance << (ChunkIndexer::shift + BrickIndexer::shift));
+    raycast_shader.set_uniform("grid_length", 2 * render_distance + 1);
+    raycast_shader.set_uniform("heatmap", int(heatmap));
 
     raycast_framebuffer.as_texture().bind_image_texture(0, GL_WRITE_ONLY, GL_RGBA32F);
     glDispatchCompute(camera.size.x, camera.size.y, 1);
 
-    // color
-    
-    
-    // glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
-    glMemoryBarrier(GL_ALL_BARRIER_BITS);
+    glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
+    // glMemoryBarrier(GL_ALL_BARRIER_BITS);
 
     process_request_buffer();
+    process_dirty_sectors();
+    sync_upload_buffer();
 
     // Copy voxel to screen
     blit_shader.use();
@@ -124,20 +179,20 @@ void Renderer::render(const Window& window, const Camera &camera) {
     glDrawArrays(GL_TRIANGLES, 0, 3);
 
     // skybox
-    skybox.initialize(cubemapTexture);
+    // skybox.initialize(cubemapTexture);
 
-    glDepthFunc(GL_LEQUAL);  // change depth function so depth test passes when values are equal to depth buffer's content
-    skybox_shader.use();
-    glm::mat4 view = glm::mat4(glm::mat3(camera.view())); // remove translation from the view matrix    
-    glm::mat4 projection =  camera.projection();
-    skybox_shader.set_uniform("view", view);
-    skybox_shader.set_uniform("projection", projection);
-    // skybox cube
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_CUBE_MAP, cubemapTexture);
-    glDrawArrays(GL_TRIANGLES, 0, 36);
-    glBindVertexArray(0);
-    glDepthFunc(GL_LESS); // set depth function back to default
+    // glDepthFunc(GL_LEQUAL);  // change depth function so depth test passes when values are equal to depth buffer's content
+    // skybox_shader.use();
+    // glm::mat4 view = glm::mat4(glm::mat3(camera.view())); // remove translation from the view matrix    
+    // glm::mat4 projection =  camera.projection();
+    // skybox_shader.set_uniform("view", view);
+    // skybox_shader.set_uniform("projection", projection);
+    // // skybox cube
+    // glActiveTexture(GL_TEXTURE0);
+    // glBindTexture(GL_TEXTURE_CUBE_MAP, cubemapTexture);
+    // glDrawArrays(GL_TRIANGLES, 0, 36);
+    // glBindVertexArray(0);
+    // glDepthFunc(GL_LESS); // set depth function back to default
 
 
     // // update shader uniform

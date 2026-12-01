@@ -70,22 +70,25 @@ target_sources(
         src/Brush.cpp
 
         src/render/Camera.cpp
+        src/render/GpuAllocator.cpp
         src/render/Renderer.cpp
         src/render/Framebuffer.cpp
         src/render/debug.cpp
         src/render/Shader.cpp
         src/render/Texture.cpp
+        # src/render/SkyBox.cpp
         src/render/Buffer.cpp
 
         src/voxel/VoxelLogic.cpp
         src/voxel/VoxFileParser.cpp
         src/voxel/VoxelMap.cpp
+        src/voxel/TerrainGenerator.cpp
         glad/src/gl.c
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE glad/include)
 
-target_link_libraries(${PROJECT_NAME} PRIVATE OpenGL::OpenGL glfw glm imgui)
+target_link_libraries(${PROJECT_NAME} PRIVATE OpenGL::GL glfw glm imgui)
 
 #
 # Add warnings

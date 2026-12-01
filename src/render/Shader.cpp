@@ -33,6 +33,9 @@ void Shader::set_uniform(const std::string& name, float value) {
 void Shader::set_uniform(const std::string& name, const glm::ivec2& value) {
 	glUniform2i(glGetUniformLocation(program, name.c_str()), value.x, value.y);
 }
+void Shader::set_uniform(const std::string& name, const glm::ivec3& value) {
+	glUniform3i(glGetUniformLocation(program, name.c_str()), value.x, value.y, value.z);
+}
 void Shader::set_uniform(const std::string& name, const glm::vec2& value) {
 	glUniform2f(glGetUniformLocation(program, name.c_str()), value.x, value.y);
 }

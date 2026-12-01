@@ -1,9 +1,11 @@
+#pragma once
+
 #include <vector>
 
 class Buffer {
 public:
     Buffer() = default;
-    Buffer(unsigned buffer_size);
+    Buffer(unsigned buffer_size, unsigned usage = 0);
     Buffer(Buffer &&);
     Buffer(const Buffer &) = delete;
     Buffer &operator=(Buffer &&);
@@ -17,6 +19,8 @@ public:
 
     void write(unsigned offset, unsigned size, const void* data);
     void read(unsigned offset, unsigned size, void* data);
+
+    void copy_from(Buffer& buf);
 
     void bind(unsigned target);
     void bind_buffer_base(unsigned binding);

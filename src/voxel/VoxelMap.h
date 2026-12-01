@@ -9,6 +9,7 @@
 #include <concepts>
 #include <cstdint>
 #include <glm/glm.hpp>
+#include <iterator>
 #define GLM_ENABLE_EXPERIMENTAL // Needed for hashing glm::ivec3
 #include <glm/gtx/hash.hpp>
 #include <optional>
@@ -37,6 +38,13 @@ struct BitIndexer {
     static constexpr unsigned to_index(glm::vec<3, T> vec) {
         return to_index(vec.x, vec.y, vec.z);
     }
+
+    static constexpr glm::ivec3 to_pos(unsigned index) {
+        int x = index & mask;
+        int y = (index >> shift) & mask;
+        int z = (index >> shift * 2) & mask;
+        return {x, y, z};
+    }
 };
 
 using BrickIndexer = BitIndexer<3>;
@@ -56,10 +64,9 @@ class Brick {
 public:
     static constexpr std::uint16_t num_voxels = BrickIndexer::max_volume;
     bool dirty = false;
+    bool is_empty();
     std::array<Voxel, num_voxels> voxels;
 };
-
-void create_solid_mask(const Brick& brick, std::uint32_t dest[Brick::num_voxels / 32]);
 
 class Chunk {
 public:
@@ -68,6 +75,25 @@ public:
     static constexpr std::uint8_t num_bricks = ChunkIndexer::max_volume;
     Brick &at(std::uint8_t index);
     bool exists(std::uint8_t index);
+
+    std::uint64_t insert(std::output_iterator<Voxel> auto it, unsigned lod) {
+        assert(lod < 4);
+
+        std::uint64_t mask = 0;
+        std::uint64_t stride = 1; // 8 >> lod;
+        for (unsigned i = 0; i < num_bricks; i++) {
+            std::uint8_t index = brick_indices[i];
+            if (index == invalid_index) continue;
+            if (bricks[index].is_empty()) continue;
+
+            mask |= 1 << index;
+            for (unsigned j = 0; j < Brick::num_voxels; j += stride) {
+                *it++ = bricks[index].voxels[j];
+            }
+        }
+
+        return mask;
+    }
 
 private:
     static constexpr std::uint8_t invalid_index = 255; 
@@ -86,7 +112,7 @@ public:
     VoxelMap(TerrainGenerator& generator);
 
     // TODO: Modify every at to [] for better performance.
-    Chunk &get_sector(const glm::ivec3 &pos);
+    Chunk &get_chunk(const glm::ivec3 &pos);
     Brick &get_brick(const glm::ivec3 &pos);
     Voxel get(const glm::ivec3 &pos);
 
@@ -99,9 +125,10 @@ public:
 
     template<std::invocable<glm::ivec3&, Brick&> Fn>
     void for_each_dirty(Fn&& fn) {
-        for (auto& [pos, brick] : dirty_bricks) {
-            fn(pos, brick);
-        }
+        (void)fn;
+        // for (auto& [pos, brick] : dirty_bricks) {
+        //     fn(pos, brick);
+        // }
     }
 
     template<std::invocable<glm::ivec3&, Voxel&> Fn>
@@ -110,31 +137,31 @@ public:
         glm::ivec3 brick_min = min >> BrickIndexer::shift;
         glm::ivec3 brick_max = max >> BrickIndexer::shift;
 
-        glm::ivec3 sector_min = brick_min >> ChunkIndexer::shift;
-        glm::ivec3 sector_max = brick_max >> ChunkIndexer::shift;
+        glm::ivec3 chunk_min = brick_min >> ChunkIndexer::shift;
+        glm::ivec3 chunk_max = brick_max >> ChunkIndexer::shift;
 
 
-        for (int sector_z = sector_min.z; sector_z <= sector_max.z; sector_z++) {
-            for (int sector_y = sector_min.y; sector_y <= sector_max.y; sector_y++) {
-                for (int sector_x = sector_min.x; sector_x <= sector_max.x; sector_x++) {
-                    glm::ivec3 sector_pos = {sector_x, sector_y, sector_z};
+        for (int chunk_z = chunk_min.z; chunk_z <= chunk_max.z; chunk_z++) {
+            for (int chunk_y = chunk_min.y; chunk_y <= chunk_max.y; chunk_y++) {
+                for (int chunk_x = chunk_min.x; chunk_x <= chunk_max.x; chunk_x++) {
+                    glm::ivec3 chunk_pos = {chunk_x, chunk_y, chunk_z};
 
-                    glm::ivec3 sector_brick_min = sector_pos << ChunkIndexer::shift;
-                    glm::ivec3 sector_brick_max = sector_brick_min | ChunkIndexer::mask;
+                    glm::ivec3 chunk_brick_min = chunk_pos << ChunkIndexer::shift;
+                    glm::ivec3 chunk_brick_max = chunk_brick_min | ChunkIndexer::mask;
 
                     const glm::ivec3 first_brick{
-                        std::max(brick_min.x, sector_brick_min.x),
-                        std::max(brick_min.y, sector_brick_min.y),
-                        std::max(brick_min.z, sector_brick_min.z),
+                        std::max(brick_min.x, chunk_brick_min.x),
+                        std::max(brick_min.y, chunk_brick_min.y),
+                        std::max(brick_min.z, chunk_brick_min.z),
                     };
 
                     const glm::ivec3 last_brick{
-                        std::min(brick_max.x, sector_brick_max.x),
-                        std::min(brick_max.y, sector_brick_max.y),
-                        std::min(brick_max.z, sector_brick_max.z),
+                        std::min(brick_max.x, chunk_brick_max.x),
+                        std::min(brick_max.y, chunk_brick_max.y),
+                        std::min(brick_max.z, chunk_brick_max.z),
                     };
 
-                    Chunk& sector = get_sector(sector_pos);
+                    Chunk& chunk = get_chunk(chunk_pos);
 
                     for (int brick_z = first_brick.z; brick_z <= last_brick.z; brick_z++) {
                         for (int brick_y = first_brick.y; brick_y <= last_brick.y; brick_y++) {
@@ -157,7 +184,7 @@ public:
                                     std::min(max.z, voxel_max.z)
                                 };
 
-                                Brick& brick = sector.at(ChunkIndexer::to_index(brick_pos));;
+                                Brick& brick = chunk.at(ChunkIndexer::to_index(brick_pos));;
 
                                 for (int z = first_voxel.z; z <= last_voxel.z; z++) {
                                     for (int y = first_voxel.y; y <= last_voxel.y; y++) {
@@ -178,13 +205,13 @@ public:
     }
 
 private:
-    struct DirtyBrick {
+    struct DirtyChunk {
         glm::ivec3 pos;
-        Brick& brick;
+        Chunk& brick;
     };
 
-    std::unordered_map<glm::ivec3, Chunk> sectors;
-    std::vector<DirtyBrick> dirty_bricks;
+    std::unordered_map<glm::ivec3, Chunk> chunks;
+    std::vector<DirtyChunk> dirty_chunks;
 
     TerrainGenerator& terrain_generator;
 
