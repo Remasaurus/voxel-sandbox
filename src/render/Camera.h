@@ -15,6 +15,7 @@ public:
 
     glm::vec2 rotation = glm::vec2(-90.0f, 0.0f);
     glm::uvec2 size{};
+    glm::uvec2 screen_size{};
 
     glm::mat4 view() const;
     glm::mat4 projection() const;

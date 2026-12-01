@@ -32,15 +32,16 @@ Application::Application(): voxel_map(terrain_generator), renderer(voxel_map) {
 
     window.on_resize([&](int width, int height) {
         Log::info("Resizing to {} x {}", width, height);
+        camera.screen_size = { width, height };
         camera.size = {
-            width / pixels_per_ray,
-            height / pixels_per_ray,
+            camera.screen_size.x / pixels_per_ray,
+            camera.screen_size.y / pixels_per_ray
         };
     });
 
     // Some window managers dont start window with resize event
     glm::vec2 size = window.size();
-    camera.size = glm::uvec2(size / pixels_per_ray);
+    camera.screen_size = glm::uvec2(size / pixels_per_ray);
 }
 
 Application::~Application() {
@@ -82,14 +83,6 @@ void Application::render_options_menu(
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
 
-    // auto [xscale, yscale] = window.scale();
-    // ImGuiStyle &style = ImGui::GetStyle();
-    // if (xscale != yscale) {
-    // 	Log::error("window xscale and yscale are not equal! [{} != {}]",
-    // xscale, yscale);
-    // }
-    // style.FontScaleDpi = xscale;
-
     ImGui::NewFrame();
     if (show_settings) {
         ImGui::SetNextWindowPos(
@@ -103,7 +96,12 @@ void Application::render_options_menu(
         ImGui::SliderFloat("Movement speed", &movement_speed, 0, 1);
         ImGui::SliderFloat("Rotation speed", &rotation_speed, 0, 1);
         ImGui::SliderFloat("FOV", &camera.fov, 10, 120);
-        ImGui::SliderFloat("Pixels per ray", &pixels_per_ray, 1, 4);
+        if (ImGui::SliderFloat("Pixels per ray", &pixels_per_ray, 1, 4)) {
+            camera.size = {
+                camera.screen_size.x / pixels_per_ray,
+                camera.screen_size.y / pixels_per_ray
+            };
+        }
         // ImGui::SliderScalar("Light Bounces", &renderer.light_bounces, 0u, 5u);
         unsigned min_render_distance = 20, max_render_distance = 160;
         ImGui::SliderScalar("Render distance", ImGuiDataType_U32, &camera.render_distance, &min_render_distance, &max_render_distance);
@@ -163,8 +161,8 @@ void Application::render_options_menu(
     auto stats = renderer.stats;
     ImGui::Text("Render: %.2fms (%.2fmrays/s)", 0.f, 0.f);
     ImGui::Text("Traversal: %.2f iter/ray", 0.f);
-
     ImGui::End();
+
     ImGui::EndFrame();
     ImGui::Render();
 }
@@ -209,7 +207,7 @@ int Application::run() {
 
         // scene rendering
         before = std::chrono::high_resolution_clock::now();
-        renderer.render(window, camera);
+        renderer.render(camera, !show_settings);
         render_time = std::chrono::high_resolution_clock::now() - before;
 
         // GUI rendering

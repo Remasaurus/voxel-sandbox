@@ -67,13 +67,8 @@ void Renderer::process_request_buffer() {
         return;
     }
 
-    Log::info("Requested {} chunks", request_count);
-
     request_buffer_staging.resize(request_count);
     request_buffer.read(sizeof(request_count), request_count * sizeof(Request), request_buffer_staging.data());
-
-    Log::info("Requested {} bytes", request_count * sizeof(Request));
-    Log::info("Requested {}", request_buffer_staging.front().index);
 
     upload_chunk_buffer_staging.resize(request_count);
     upload_voxel_buffer_staging.clear();
@@ -108,14 +103,13 @@ void Renderer::process_request_buffer() {
 void Renderer::sync_upload_buffer() {
     if (upload_chunk_buffer_staging.size()) {
         upload_chunk_buffer.write(upload_chunk_buffer_staging);
-        int x = upload_chunk_buffer_staging.front().loaded;
-        Log::info("{}", x);
 
         if (!upload_voxel_buffer_staging.empty()) {
 
             if (upload_voxel_buffer.size() < upload_voxel_buffer_staging.size()) {
-                upload_voxel_buffer = Buffer(std::bit_ceil(upload_voxel_buffer_staging.size()));
-
+                unsigned new_size = std::bit_ceil(upload_voxel_buffer_staging.size());
+                Log::info("Reallocating voxel upload buffer {} bytes", new_size);
+                upload_voxel_buffer = Buffer(new_size);
                 upload_voxel_buffer.bind_buffer_base(6);
             }
 
@@ -129,7 +123,22 @@ void Renderer::sync_upload_buffer() {
     }
 }
 
-void Renderer::render(const Window& window, const Camera &camera) {
+void Renderer::blit_framebuffer(const Camera& camera, Framebuffer& framebuffer) {
+    blit_shader.use();
+
+    glViewport(0, 0, int(camera.screen_size.x), int(camera.screen_size.y));
+    framebuffer.as_texture().bind_texture_unit(0);
+    blit_shader.set_uniform("scene", int(0));
+    glBindVertexArray(empty_vao);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+}
+
+void Renderer::render(const Camera &camera, bool update) {
+    if (!update) {
+        blit_framebuffer(camera, raycast_framebuffer);
+        return;
+    }
+
     if (raycast_framebuffer.size() != camera.size) {
         Log::info("Resizing framebuffer to {} x {}", camera.size.x, camera.size.y);
         raycast_framebuffer.resize(camera.size.x, camera.size.y);
@@ -159,7 +168,7 @@ void Renderer::render(const Window& window, const Camera &camera) {
     raycast_shader.set_uniform("heatmap", int(heatmap));
 
     raycast_framebuffer.as_texture().bind_image_texture(0, GL_WRITE_ONLY, GL_RGBA32F);
-    glDispatchCompute(camera.size.x, camera.size.y, 1);
+    glDispatchCompute(std::ceil(camera.size.x / 8.0), std::ceil(camera.size.y), 1);
 
     glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
     // glMemoryBarrier(GL_ALL_BARRIER_BITS);
@@ -169,14 +178,7 @@ void Renderer::render(const Window& window, const Camera &camera) {
     sync_upload_buffer();
 
     // Copy voxel to screen
-    blit_shader.use();
-
-    auto size = window.size();
-    glViewport(0, 0, size.x, size.y);
-    raycast_framebuffer.as_texture().bind_texture_unit(0);
-    blit_shader.set_uniform("scene", int(0));
-    glBindVertexArray(empty_vao);
-    glDrawArrays(GL_TRIANGLES, 0, 3);
+    blit_framebuffer(camera, raycast_framebuffer);
 
     // skybox
     // skybox.initialize(cubemapTexture);

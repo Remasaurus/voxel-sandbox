@@ -6,7 +6,6 @@
 #include "Buffer.h"
 #include "SkyBox.h"
 #include "../voxel/VoxelMap.h"
-#include "../Window.h"
 #include <glm/glm.hpp>
 #include "GpuAllocator.h"
 
@@ -17,7 +16,7 @@ public:
     Renderer(VoxelMap& voxel_map);
     ~Renderer();
 
-    void render(const Window& window, const Camera &camera);
+    void render(const Camera &camera, bool update);
 
     unsigned light_bounces = 2;
     bool heatmap = false;
@@ -31,6 +30,7 @@ public:
 
 
 private:
+    void blit_framebuffer(const Camera& camera, Framebuffer& framebuffer);
     void process_request_buffer();
     void process_dirty_sectors();
     void sync_upload_buffer();
