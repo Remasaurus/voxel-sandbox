@@ -58,6 +58,23 @@ target_sources(
 )
 
 #
+# stb_image
+#
+add_library(stb_image STATIC stb_image/stb_image_impl.c)
+target_include_directories(
+    stb_image
+    SYSTEM
+    PUBLIC 
+    stb_image
+)
+if(MSVC)
+    target_compile_options(stb_image PRIVATE /W0)
+else()
+    target_compile_options(stb_image PRIVATE -w -Wno-error)
+endif()
+
+
+#
 # Executable
 #
 target_sources(
@@ -76,7 +93,7 @@ target_sources(
         src/render/debug.cpp
         src/render/Shader.cpp
         src/render/Texture.cpp
-        # src/render/SkyBox.cpp
+        src/render/SkyBox.cpp
         src/render/Buffer.cpp
 
         src/voxel/VoxelLogic.cpp
@@ -88,7 +105,7 @@ target_sources(
 
 target_include_directories(${PROJECT_NAME} PRIVATE glad/include)
 
-target_link_libraries(${PROJECT_NAME} PRIVATE OpenGL::GL glfw glm imgui)
+target_link_libraries(${PROJECT_NAME} PRIVATE OpenGL::GL glfw glm imgui stb_image)
 
 #
 # Add warnings

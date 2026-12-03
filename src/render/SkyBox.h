@@ -1,5 +1,7 @@
+#pragma once
 #include <filesystem>
 #include <iostream>
+#include <stb_image.h>
 //#include <glm/glm.hpp>
 
 //#include "libs.h"
