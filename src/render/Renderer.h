@@ -35,6 +35,7 @@ private:
     void process_dirty_sectors();
     void sync_upload_buffer();
     void allocate_chunk_grid(unsigned new_render_distance);
+    void update_camera(const Camera& camera);
 
     unsigned render_distance = 0;
     unsigned grid_length = 0;
@@ -53,6 +54,7 @@ private:
 
     VoxelMap& voxel_map_;
 
+    Shader unload_shader;
     Shader blit_shader;
     unsigned empty_vao;
 

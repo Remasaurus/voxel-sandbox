@@ -1,4 +1,6 @@
-layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+#version 460 core
+
+layout (local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 
 struct Chunk {
@@ -6,17 +8,49 @@ struct Chunk {
     uint ptr_load_req_lod;
 };
 
-layout(std430, binding = 1) readonly buffer ChunkGrid {
+layout(std430, binding = 1) buffer ChunkGrid {
     Chunk chunk_grid[];
 };
 
-uniform vec3 direction;
+uniform int axis_dir;
 uniform uint grid_length;
 
 const uint LOAD_BIT = 8;
 
 void main() {
-    
+
+    int dir = sign(axis_dir);
+    uint axis = abs(axis_dir);
+
+    if (any(greaterThanEqual(gl_GlobalInvocationID.xy, uvec2(grid_length)))) {
+        return;
+    }
+
+    // gl_GlobalInvocationID.xy represent the width and height of the plane and z the depth.
+
+    ivec3 id = ivec3(gl_GlobalInvocationID);
+    if (dir < 0) {
+        id.z = (int(grid_length) - 1) - id.z;
+    }
+
+    uvec3 coord;
+    if (axis == 0) { // x
+        coord = id.zxy;
+    }
+    else if (axis == 1) { // y
+        coord = id.xzy;
+    }
+    else { // z
+        coord = id.xyz;
+    }
+
+    uint chunk_index =
+        coord.x +
+        coord.y * grid_length +
+        coord.z * grid_length * grid_length;
+
+    // chunk_grid[chunk_index].ptr_load_req_lod =
+        // chunk_grid[chunk_index].ptr_load_req_lod & ~LOAD_BIT;
 }
 
 

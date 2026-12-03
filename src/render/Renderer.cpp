@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include <cstring>
 #include <glad/gl.h>
 #include <imgui.h>
@@ -67,9 +68,11 @@ Renderer::Renderer(VoxelMap& voxel_map): voxel_map_(voxel_map) {
     glCreateVertexArrays(1, &empty_vao);
 
     skybox_shader = create_pixel_shader("resources/skybox.vert", "resources/skybox.frag");
-    blit_shader = create_pixel_shader("resources/blit.vert", "resources/blit.frag");
+    blit_shader =   create_pixel_shader("resources/blit.vert", "resources/blit.frag");
+
     raycast_shader = create_compute_shader("resources/raycast.comp");
     upload_shader = create_compute_shader("resources/upload.comp");
+    unload_shader = create_compute_shader("resources/unload.comp");
 
     // Initialize request_buffer
     unsigned request_buffer_byte_count = max_requests_per_frame * sizeof(Request) + 4; // 4 is for count
@@ -212,6 +215,36 @@ void Renderer::blit_framebuffer(const Camera& camera, Framebuffer& framebuffer) 
     glDrawArrays(GL_TRIANGLES, 0, 3);
 }
 
+void Renderer::update_camera(const Camera& camera) {
+    glm::ivec3 current_chunk_pos = glm::ivec3(glm::floor(camera.position)) >> (ChunkIndexer::shift + BrickIndexer::shift);
+
+    if (current_chunk_pos != camera_chunk_pos) {
+        glm::ivec3 camera_delta = current_chunk_pos - camera_chunk_pos;
+        Log::info("Camera moved {}, {}, {}", camera_delta.x, camera_delta.y, camera_delta.z);
+
+        unload_shader.use();
+        unload_shader.set_uniform("grid_length", grid_length);
+
+        for (int axis = 0; axis < 3; axis++) {
+            if (camera_delta[axis] == 0) continue;
+
+            if (camera_delta[axis] < 0) {
+                unload_shader.set_uniform("axis_dir", -axis);
+            } else {
+                unload_shader.set_uniform("axis_dir", axis);
+            }
+
+            glDispatchCompute(
+                std::ceil(grid_length / 8.0),
+                std::ceil(grid_length / 8.0),
+                static_cast<unsigned>(std::abs(camera_delta[axis]))
+            );
+        }
+        camera_chunk_pos = current_chunk_pos;
+    }
+
+}
+
 void Renderer::render(const Camera &camera, bool update) {
     if (!update) {
         blit_framebuffer(camera, raycast_framebuffer);
@@ -223,10 +256,7 @@ void Renderer::render(const Camera &camera, bool update) {
         raycast_framebuffer.resize(camera.size.x, camera.size.y);
     }
 
-    camera_chunk_pos = glm::ivec3(glm::floor(camera.position)) >> (ChunkIndexer::shift + BrickIndexer::shift);
-    // if (previous_camera_chunk == camera_chunk) {
-    //
-    // }
+    update_camera(camera);
 
     if (camera.render_distance != render_distance) {
         allocate_chunk_grid(camera.render_distance);
