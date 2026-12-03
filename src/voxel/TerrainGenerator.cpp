@@ -35,7 +35,7 @@ Chunk TerrainGenerator::get_chunk(const glm::ivec3& pos) {
             }
         }
     }
-    return{};
+    return chunk;
 }
 
 void TerrainGenerator::fill_ground(Brick *brick, const glm::ivec3& voxel_min) {
