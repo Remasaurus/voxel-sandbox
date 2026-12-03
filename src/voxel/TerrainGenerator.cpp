@@ -57,7 +57,7 @@ Chunk TerrainGenerator::get_chunk(const glm::ivec3& pos) {
         }
     }
     // second pass to fill it with vox models
-    spawn_structures(&chunk, pos);
+//    spawn_structures(&chunk, pos);
     return chunk;
 }
 
