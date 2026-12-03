@@ -60,6 +60,7 @@ target_sources(
 #
 # stb_image
 #
+
 add_library(stb_image STATIC stb_image/stb_image_impl.c)
 target_include_directories(
     stb_image
@@ -67,11 +68,6 @@ target_include_directories(
     PUBLIC 
     stb_image
 )
-if(MSVC)
-    target_compile_options(stb_image PRIVATE /W0)
-else()
-    target_compile_options(stb_image PRIVATE -w -Wno-error)
-endif()
 
 
 #
