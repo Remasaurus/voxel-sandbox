@@ -38,7 +38,7 @@ namespace {
     }
 
     glm::ivec3 wrapped_mod(glm::ivec3 v, int i) {
-        return ((v % i) + v) % i;
+        return v = (v % i + i) % i;
     }
 
     glm::ivec3 get_wrapped_offset(glm::ivec3 grid_pos, glm::ivec3 camera_grid_pos, int grid_length) {

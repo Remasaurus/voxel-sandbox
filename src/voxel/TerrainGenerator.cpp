@@ -72,7 +72,7 @@ Chunk TerrainGenerator::get_chunk(const glm::ivec3& pos) {
                 const glm::ivec3 voxel_min = brick_pos << BrickIndexer::shift;
                 if(voxel_min.y >= height) continue;
                 const uint index = ChunkIndexer::to_index(current_pos);
-                fill_ground(&chunk.at(index), brick_pos, height);
+                fill_brick(&chunk.at(index), brick_pos, height);
             }
         }
     }

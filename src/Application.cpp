@@ -39,7 +39,7 @@ Application::Application(): voxel_map(terrain_generator), renderer(voxel_map) {
         };
     });
 
-    camera.position = {0, 3, 0};
+    camera.position = {0, 24, 0};
 
     // Some window managers dont start window with resize event
     glm::vec2 size = window.size();

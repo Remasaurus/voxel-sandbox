@@ -92,7 +92,7 @@ public:
             if (index == invalid_index) continue;
             if (bricks[index].is_empty()) continue;
 
-            mask |= 1ULL << index;
+            mask |= 1ULL << i;
             for (unsigned j = 0; j < Brick::num_voxels; j += stride) {
                 *it++ = bricks[index].voxels[j];
             }
