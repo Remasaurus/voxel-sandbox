@@ -61,7 +61,7 @@ Chunk TerrainGenerator::get_chunk(const glm::ivec3& pos) {
     return chunk;
 }
 
-void TerrainGenerator::fill_ground(Brick *brick, const glm::ivec3& voxel_min) const {
+void TerrainGenerator::fill_ground(Brick *brick, const glm::ivec3& voxel_min) {
     glm::ivec3 voxel_max = voxel_min | BrickIndexer::mask;
 
     if(voxel_max.y < ground_y) {
@@ -78,7 +78,7 @@ void TerrainGenerator::fill_ground(Brick *brick, const glm::ivec3& voxel_min) co
         }
 }
 
-void TerrainGenerator::fill_brick(Brick *brick, const glm::ivec3& pos) const {
+void TerrainGenerator::fill_brick(Brick *brick, const glm::ivec3& pos) {
     glm::ivec3 voxel_min = pos << BrickIndexer::shift;
     if(voxel_min.y >= ground_y) {
         return;

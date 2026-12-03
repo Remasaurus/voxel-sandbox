@@ -101,8 +101,7 @@ glm::vec3 Window::move_input() const {
     glm::vec3 input_dir{
         glfwGetKey(window, GLFW_KEY_D) - glfwGetKey(window, GLFW_KEY_A),
         glfwGetKey(window, GLFW_KEY_W) - glfwGetKey(window, GLFW_KEY_S),
-        glfwGetKey(window, GLFW_KEY_SPACE) -
-            glfwGetKey(window, GLFW_KEY_LEFT_CONTROL)
+        glfwGetKey(window, GLFW_KEY_SPACE) - glfwGetKey(window, GLFW_KEY_LEFT_CONTROL)
     };
 
     // normalize input direction

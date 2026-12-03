@@ -47,6 +47,7 @@ struct BitIndexer {
         int z = (index >> shift * 2) & mask;
         return {x, y, z};
     }
+
 };
 
 using BrickIndexer = BitIndexer<3>;

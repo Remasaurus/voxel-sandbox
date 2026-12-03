@@ -29,6 +29,33 @@ namespace {
     unsigned int round_up_to_4(unsigned n) {
         return (n + 3) & ~3u;
     }
+
+    glm::ivec3 to_pos(unsigned index, unsigned length) {
+        unsigned x = index % length;
+        unsigned y = (index / length) % length;
+        unsigned z = (index / (length * length));
+        return {x, y, z};
+    }
+
+    glm::ivec3 get_wrapped_offset(glm::ivec3 grid_pos, glm::ivec3 camera_grid_pos, int grid_length) {
+        glm::ivec3 offset;
+        int max_offset = grid_length / 2;
+
+        for (int axis = 0; axis < 3; axis++) {
+            int camera_to_pos = grid_pos[axis] - camera_grid_pos[axis];
+            if (camera_to_pos > max_offset) {
+                camera_to_pos -= grid_length;
+
+            } else if (camera_to_pos < -max_offset) {
+                camera_to_pos += grid_length;
+
+            }
+            offset[axis] = camera_to_pos;
+        }
+
+        return offset;
+    }
+
 }
 
 Renderer::Renderer(VoxelMap& voxel_map): voxel_map_(voxel_map) {
@@ -64,6 +91,7 @@ Renderer::~Renderer() {}
 
 void Renderer::allocate_chunk_grid(unsigned new_render_distance) {
     render_distance = new_render_distance;
+    grid_length = 2 * render_distance + 1;
 
     // Initialize chunks
     unsigned full_render_length = 2 * render_distance + 1;
@@ -98,13 +126,18 @@ void Renderer::process_request_buffer() {
 
     upload_chunk_buffer_staging.resize(request_count);
     upload_voxel_buffer_staging.clear();
+
+    glm::ivec3 camera_grid_pos = camera_chunk_pos % static_cast<int>(grid_length);
+
     for (unsigned i = 0; i < request_count; i++) {
         unsigned index = request_buffer_staging[i].index;
-        glm::ivec3 relative_pos = ChunkIndexer::to_pos(index);
-        glm::ivec3 pos = camera_chunk_pos + relative_pos - glm::ivec3(static_cast<int>(render_distance));
-        Chunk& chunk = voxel_map_.get_chunk(pos);
+        glm::ivec3 grid_pos = to_pos(index, grid_length);
+        glm::ivec3 offset = get_wrapped_offset(grid_pos, camera_chunk_pos, static_cast<int>(grid_length));
+        glm::ivec3 chunk_pos = offset + camera_chunk_pos;
+        Chunk& chunk = voxel_map_.get_chunk(chunk_pos);
 
         ChunkUpdateInfo& info = upload_chunk_buffer_staging[i];
+        Log::info("Index {} gets chunk ({}, {}, {})", index, chunk_pos.x, chunk_pos.y, chunk_pos.z);
 
         // TODO: allocate only neccesary
         info.chunk_index = index;
@@ -131,24 +164,25 @@ void Renderer::process_request_buffer() {
             )
         );
     }
+
+    Log::info("Upload voxel size {}", upload_voxel_buffer_staging.size());
 }
 
 void Renderer::sync_upload_buffer() {
     if (upload_chunk_buffer_staging.size()) {
         Log::info("{}", upload_chunk_buffer_staging.size());
         upload_chunk_buffer.write(upload_chunk_buffer_staging);
-        upload_chunk_buffer.write(upload_chunk_buffer_staging);
 
         if (!upload_voxel_buffer_staging.empty()) {
 
-            // if (upload_voxel_buffer.size() < upload_voxel_buffer_staging.size()) {
-            //     unsigned new_size = std::bit_ceil(upload_voxel_buffer_staging.size());
-            //     Log::info("Reallocating voxel upload buffer {} bytes", new_size);
-            //     upload_voxel_buffer = Buffer(new_size);
-            //     upload_voxel_buffer.bind_buffer_base(6);
-            // }
-            //
-            // upload_voxel_buffer.write(upload_voxel_buffer_staging);
+            if (upload_voxel_buffer.size() < upload_voxel_buffer_staging.size()) {
+                unsigned new_size = std::bit_ceil(upload_voxel_buffer_staging.size());
+                Log::info("Reallocating voxel upload buffer {} bytes", new_size);
+                upload_voxel_buffer = Buffer(new_size);
+                upload_voxel_buffer.bind_buffer_base(6);
+            }
+
+            upload_voxel_buffer.write(upload_voxel_buffer_staging);
         }
 
         upload_shader.use();
@@ -184,7 +218,7 @@ void Renderer::render(const Camera &camera, bool update) {
         raycast_framebuffer.resize(camera.size.x, camera.size.y);
     }
 
-    glm::ivec3 camera_chunk = glm::ivec3(camera.position) >> (ChunkIndexer::shift + BrickIndexer::shift);
+    camera_chunk_pos = glm::ivec3(glm::floor(camera.position)) >> (ChunkIndexer::shift + BrickIndexer::shift);
     // if (previous_camera_chunk == camera_chunk) {
     //
     // }
@@ -196,6 +230,9 @@ void Renderer::render(const Camera &camera, bool update) {
     glClearColor(1, 0.0, 0.8, 1);
     glClear(GL_COLOR_BUFFER_BIT);
 
+    // Log::info("camera ({}, {}, {})", camera.position.x, camera.position.y, camera.position.z);
+    // Log::info("chunk ({}, {}, {})", camera_chunk_pos.x, camera_chunk_pos.y, camera_chunk_pos.z);
+
     // Raycast voxel
     raycast_shader.use();
     raycast_shader.set_uniform("camera_pos", camera.position);
@@ -204,11 +241,11 @@ void Renderer::render(const Camera &camera, bool update) {
     raycast_shader.set_uniform("dir", camera.front);
     raycast_shader.set_uniform("focal_length", 1 / std::tanf(0.5 * glm::radians(camera.fov)));
     raycast_shader.set_uniform("render_distance", render_distance << (ChunkIndexer::shift + BrickIndexer::shift));
-    raycast_shader.set_uniform("grid_length", 2 * render_distance + 1);
+    raycast_shader.set_uniform("grid_length", grid_length);
     raycast_shader.set_uniform("heatmap", int(heatmap));
 
     raycast_framebuffer.as_texture().bind_image_texture(0, GL_WRITE_ONLY, GL_RGBA32F);
-    glDispatchCompute(std::ceil(camera.size.x / 8.0), std::ceil(camera.size.y), 1);
+    glDispatchCompute(std::ceil(camera.size.x / 8.0), std::ceil(camera.size.y / 8.0), 1);
 
     glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
     // glMemoryBarrier(GL_ALL_BARRIER_BITS);

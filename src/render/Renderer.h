@@ -37,6 +37,7 @@ private:
     void allocate_chunk_grid(unsigned new_render_distance);
 
     unsigned render_distance = 0;
+    unsigned grid_length = 0;
     glm::ivec3 camera_chunk_pos{};
 
     Shader raycast_shader;
