@@ -43,22 +43,7 @@ Chunk &VoxelMap::get_chunk(const glm::ivec3 &pos) {
     if (result != chunks.end()) {
         return result->second;
     }
-
-    glm::ivec3 brick_pos = pos << ChunkIndexer::shift;
-
-    Chunk chunk;
-    for (int z = 0; z < ChunkIndexer::max_length; z++) {
-        for (int y = 0; y < ChunkIndexer::max_length; y++) {
-            for (int x = 0; x < ChunkIndexer::max_length; x++) {
-                Brick brick = terrain_generator.get_brick(brick_pos | glm::ivec3(x, y, z));
-                if (brick.is_empty()) continue;
-
-                chunk.at(ChunkIndexer::to_index(x, y, z)) = std::move(brick);
-            }
-        }
-    }
-
-    return chunks.insert({pos, chunk}).first->second;
+    return chunks.insert({pos, terrain_generator.get_chunk(pos)}).first->second;
 }
 
 
