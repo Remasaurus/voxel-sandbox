@@ -84,8 +84,8 @@ struct VoxVoxel {
 
 struct Size {
     uint32_t x;
-    uint32_t z;
-    uint32_t y; // gravity direction in openGL this is Y
+    uint32_t y; 
+    uint32_t z;// gravity direction in openGL this is Y
 };
 
 struct Model {

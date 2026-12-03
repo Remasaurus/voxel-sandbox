@@ -164,21 +164,28 @@ struct InterVoxRepr {
     uint8_t color_index;
 };
 
+glm::ivec3 convert_to_opengl_pos(const InterVoxRepr &voxel){
+        return glm::ivec3{voxel.vox_pos.x, voxel.vox_pos.z, voxel.vox_pos.y};
+}
+
 // TODO do i need to return dimensions? 
 VoxModel convert_to_flat_3d_voxel_vec(const std::vector<InterVoxRepr> intervox_vec, const std::array<Voxel, 256> &voxel_palette) {
+
     glm::ivec3 min{INT32_MAX};
     glm::ivec3 max{INT32_MIN};
     
+    // get dimensions
     for(const auto& inter_vox : intervox_vec) {
-        min = glm::min(min,inter_vox.vox_pos);
-        max = glm::max(max,inter_vox.vox_pos);
+        const glm::ivec3 world_pos = convert_to_opengl_pos(inter_vox);
+        min = glm::min(min,world_pos);
+        max = glm::max(max,world_pos);
     }
     glm::ivec3 dimensions = (max - min) + 1;
     size_t size_flat_3d_vec = static_cast<size_t>(dimensions.x * dimensions.y * dimensions.z);
     std::vector<Voxel> output(size_flat_3d_vec);
 
     for(const auto& inter_vox : intervox_vec) {
-        glm::ivec3 normalized_vox_pos = inter_vox.vox_pos - min;
+        const glm::ivec3 normalized_vox_pos = convert_to_opengl_pos(inter_vox) - min;
         int vox_pos_x = normalized_vox_pos.x;
         int vox_pos_y = normalized_vox_pos.y;
         int vox_pos_z = normalized_vox_pos.z;
