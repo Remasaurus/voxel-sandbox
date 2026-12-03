@@ -76,10 +76,14 @@ uint get_brick_before_count(Chunk chunk, uint brick_index) {
 }
 
 uint get_brick_base_pointer(Chunk chunk, uint brick_index, uint lod) {
-    uint brick_stride = 512 >> (lod * 3);
+    // uint brick_stride_bytes = 512 >> (lod * 3);
+    // uint brick_stride_uint = brick_stride_bytes >> 2;
+    uint brick_stride_uint = 128 >> (lod * 3);
+
     uint before_count = get_brick_before_count(chunk, brick_index);
     uint base_pointer = chunk.ptr_load_req_lod >> BASE_POINTER_SHIFT;
-    return base_pointer + brick_stride * before_count;
+
+    return base_pointer + brick_stride_uint * before_count;
 }
 
 uint get_voxel(uint base_pointer, uint voxel_index) {
@@ -219,7 +223,8 @@ HitResult cast_voxels(Chunk chunk, uint brick_index, vec3 origin, vec3 dir, bvec
         uint voxel = get_voxel(base_pointer, voxel_index);
         if (voxel != 0) {
             result.hit = true;
-            result.normal = -(vec3(state.mask) * sign(dir));
+            // result.normal = -(vec3(state.mask) * sign(dir));
+            result.normal = vec3(brick_index / 64.0);
             return result;
         }
 
