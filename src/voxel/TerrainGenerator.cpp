@@ -1,5 +1,7 @@
 #include "TerrainGenerator.h"
+#include "VoxFileParser.h"
 #include "VoxelMap.h"
+#include <algorithm>
 #include <glm/ext/vector_int3.hpp>
 #include <sys/types.h>
 
@@ -20,6 +22,25 @@
 // chunk.at maakt een brick
 // check if brick is empty and do no brickref chunk.at
 
+//void TerrainGenerator::spawn_structures(Chunk *chunk, const glm::ivec3& pos) const {
+//    const auto& model = vox_models[0];
+//    if(model.voxels.empty()) {
+//        return;
+//    }
+//
+//}
+//
+//TerrainGenerator::TerrainGenerator() {
+//    std::array<Voxel, 256> voxel_palette{};
+//    voxel_palette.fill(dirt);
+//    std::filesystem::path file_path = "../VoxFiles/test.vox";
+//
+//    auto parsed_vox_model = parse_vox_file(file_path, voxel_palette);
+//    if(parsed_vox_model) {
+//        vox_models[0] = std::move(*parsed_vox_model);
+//    }
+//}
+
 Chunk TerrainGenerator::get_chunk(const glm::ivec3& pos) {
     glm::ivec3 min_brick_pos = pos << ChunkIndexer::shift;
     Chunk chunk;
@@ -35,10 +56,12 @@ Chunk TerrainGenerator::get_chunk(const glm::ivec3& pos) {
             }
         }
     }
+    // second pass to fill it with vox models
+    spawn_structures(&chunk, pos);
     return chunk;
 }
 
-void TerrainGenerator::fill_ground(Brick *brick, const glm::ivec3& voxel_min) {
+void TerrainGenerator::fill_ground(Brick *brick, const glm::ivec3& voxel_min) const {
     glm::ivec3 voxel_max = voxel_min | BrickIndexer::mask;
 
     if(voxel_max.y < ground_y) {
@@ -49,13 +72,13 @@ void TerrainGenerator::fill_ground(Brick *brick, const glm::ivec3& voxel_min) {
     brick->voxels.fill(air);
     for (int z = voxel_min.z; z <= voxel_max.z; z++)
         for (int y = voxel_min.y; (y <= voxel_max.y) && (y < ground_y); y++) {
-            for (int x = voxel_min.x; x < voxel_max.x; x++) {
+            for (int x = voxel_min.x; x <= voxel_max.x; x++) {
                 brick->voxels[BrickIndexer::to_index(x, y, z)] = dirt;
             }
         }
 }
 
-void TerrainGenerator::fill_brick(Brick *brick, const glm::ivec3& pos) {
+void TerrainGenerator::fill_brick(Brick *brick, const glm::ivec3& pos) const {
     glm::ivec3 voxel_min = pos << BrickIndexer::shift;
     if(voxel_min.y >= ground_y) {
         return;
