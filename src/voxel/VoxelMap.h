@@ -15,9 +15,11 @@
 #include <optional>
 #include <vector>
 #include <array>
+#include <bitset>
 
 #include "TerrainGenerator.h"
 #include "Voxel.h"
+#include "VoxelSimulator.h"
 
 template <size_t Shift>
 struct BitIndexer {
@@ -63,9 +65,12 @@ static_assert(BrickIndexer::to_index(9, 0, 0) == 1);
 class Brick {
 public:
     static constexpr std::uint16_t num_voxels = BrickIndexer::max_volume;
-    bool dirty = false;
+    bool active = false;
     bool is_empty();
     std::array<Voxel, num_voxels> voxels;
+
+    // std::bitset<num_voxels> active;
+    std::bitset<num_voxels> updated;
 };
 
 class Chunk {
@@ -95,6 +100,8 @@ public:
         return mask;
     }
 
+    bool dirty = false;
+
 private:
     static constexpr std::uint8_t invalid_index = 255; 
     std::vector<Brick> bricks;
@@ -118,21 +125,22 @@ public:
 
     void set(const glm::ivec3 &pos, Voxel voxel);
 
-    void mark_brick_dirty(const glm::ivec3& brick_pos);
+    void mark_brick_active(Chunk& chunk, unsigned brick_index, glm::ivec3 brick_pos) {
+        simulator.mark_active(chunk, brick_index, brick_pos);
+        if (!chunk.dirty) {
+            chunk.dirty = true;
+            dirty_chunks.push_back(&chunk);
+        }
+    }
 
     std::optional<HitResult>
         raycast(glm::dvec3 origin, glm::dvec3 dir, double max_distance);
 
-    template<std::invocable<glm::ivec3&, Brick&> Fn>
-    void for_each_dirty(Fn&& fn) {
-        (void)fn;
-        // for (auto& [pos, brick] : dirty_bricks) {
-        //     fn(pos, brick);
-        // }
-    }
 
-    template<std::invocable<glm::ivec3&, Voxel&> Fn>
-    void dispatch(glm::ivec3 min, glm::ivec3 max, Fn&& visit) {
+    void update();
+
+    template<std::invocable<glm::ivec3&, Voxel&> Fn, std::invocable<glm::ivec3&, Voxel&> Filter>
+    void dispatch(glm::ivec3 min, glm::ivec3 max, Filter&& filter, Fn&& visit) {
 
         glm::ivec3 brick_min = min >> BrickIndexer::shift;
         glm::ivec3 brick_max = max >> BrickIndexer::shift;
@@ -184,12 +192,20 @@ public:
                                     std::min(max.z, voxel_max.z)
                                 };
 
-                                Brick& brick = chunk.at(ChunkIndexer::to_index(brick_pos));;
+                                unsigned brick_index = ChunkIndexer::to_index(brick_pos);
+                                Brick& brick = chunk.at(brick_index);
+
 
                                 for (int z = first_voxel.z; z <= last_voxel.z; z++) {
                                     for (int y = first_voxel.y; y <= last_voxel.y; y++) {
                                         for (int x = first_voxel.x; x <= last_voxel.x; x++) {
-                                            std::invoke(visit, glm::ivec3(x, y, z), brick.voxels[BrickIndexer::to_index(x, y, z)]);
+                                            unsigned index = BrickIndexer::to_index(x, y, z);
+
+                                            if (!std::invoke(filter, glm::ivec3(x, y, z), brick.voxels[index])) return;
+
+                                            std::invoke(visit, glm::ivec3(x, y, z), brick.voxels[index]);
+                                            simulator.mark_active(chunk, brick_index, brick_pos);
+                                            // brick.active.set(index);
                                         }
                                     }
                                 }
@@ -205,15 +221,13 @@ public:
     }
 
 private:
-    struct DirtyChunk {
-        glm::ivec3 pos;
-        Chunk& brick;
-    };
-
     std::unordered_map<glm::ivec3, Chunk> chunks;
-    std::vector<DirtyChunk> dirty_chunks;
 
     TerrainGenerator& terrain_generator;
+
+    std::vector<Chunk*> dirty_chunks;
+
+    VoxelSimulator simulator;
 
     int step_level(const glm::ivec3 &pos);
 };

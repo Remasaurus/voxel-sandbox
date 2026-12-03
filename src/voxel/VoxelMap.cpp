@@ -1,10 +1,15 @@
 #include "VoxelMap.h"
 #include <algorithm>
 #include <glm/gtx/norm.hpp>
-#include "../Log.h"
+
+
+void VoxelMap::update() {
+    simulator.update();
+}
 
 VoxelMap::VoxelMap(TerrainGenerator& generator)
-    : terrain_generator(generator) {}
+    : terrain_generator(generator),
+      simulator(*this) {}
 
 Brick &Chunk::at(std::uint8_t index) {
     std::uint8_t slot = brick_indices[index];
@@ -23,7 +28,7 @@ bool Chunk::exists(std::uint8_t index) {
 
 bool Brick::is_empty() {
     for (unsigned i = 0; i < num_voxels; i++) {
-        if (voxels[i].data != 0) {
+        if (voxels[i].is_air()) {
             return false;
         }
     }
@@ -31,14 +36,6 @@ bool Brick::is_empty() {
 }
 
 Chunk::Chunk() { brick_indices.fill(invalid_index); }
-
-void VoxelMap::mark_brick_dirty(const glm::ivec3& brick_pos) {
-    Brick& brick = get_brick(brick_pos);
-    if (!brick.dirty) return;
-
-    brick.dirty = true;
-    // dirty_bricks.emplace_back(brick_pos, brick);
-}
 
 Chunk &VoxelMap::get_chunk(const glm::ivec3 &pos) {
     // TODO: Initialize using some kind of TerrainGenerator
@@ -96,7 +93,7 @@ int VoxelMap::step_level(const glm::ivec3 &pos) {
 
     Brick &brick = result->second.at(index);
 
-    return brick.voxels[BrickIndexer::to_index(pos)].isAir() ? 0 : -1;
+    return brick.voxels[BrickIndexer::to_index(pos)].is_air() ? 0 : -1;
 }
 
 std::optional<HitResult>

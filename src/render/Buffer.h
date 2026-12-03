@@ -13,8 +13,13 @@ public:
     ~Buffer();
 
     template<typename T>
-    void write(const std::vector<T> data) {
+    void write(const std::vector<T>& data) {
         write(0, data.size() * sizeof(T), data.data());
+    }
+
+    template<typename T>
+    void write(unsigned offset, const std::vector<T>& data) {
+        write(offset, data.size() * sizeof(T), data.data());
     }
 
     void write(unsigned offset, unsigned size, const void* data);

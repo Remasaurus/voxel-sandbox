@@ -167,13 +167,6 @@ void Application::render_options_menu(
     ImGui::Render();
 }
 
-void Application::update_voxels() {
-    voxel_map.for_each_dirty([](const glm::ivec3& pos, Brick& brick) {
-        (void)pos;
-        (void)brick;
-    });
-}
-
 int Application::run() {
 
     Clock clock;
@@ -191,18 +184,20 @@ int Application::run() {
     duration imgui_render_time{};
     duration render_time{};
 
+    window.set_swap_interval(1);
+
     while (!window.should_close()) {
         // forced frame time delay
         // TODO: dynamic framerate with fixed game physics rate
         before = std::chrono::high_resolution_clock::now();
-        clock.tick(frametime);
+        // clock.tick(frametime);
         waiting = std::chrono::high_resolution_clock::now() - before;
 
         // game update logic
         before = std::chrono::high_resolution_clock::now();
         glfwPollEvents();
         camera.move(window.move_input(), 1.0 / 60.0); //TODO: dynamic deltatime
-        // TODO: implement actual game update logic
+        voxel_map.update();
         updating = std::chrono::high_resolution_clock::now() - before;
 
         // scene rendering

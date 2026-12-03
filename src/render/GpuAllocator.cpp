@@ -11,7 +11,7 @@ std::uint32_t GpuAllocator::get_base(unsigned index, unsigned count) {
         return result->second;
     }
 
-    unsigned offset = current_offset;
+    unsigned offset = current_offset / 4;
     index_to_pointer[index] = offset;
 
     // TODO: make more efficient
