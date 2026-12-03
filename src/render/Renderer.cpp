@@ -154,13 +154,6 @@ void Renderer::process_request_buffer() {
             }
         }
 
-        if (abs(chunk_pos.x) > int(render_distance) ||
-            abs(chunk_pos.y) > int(render_distance) ||
-            abs(chunk_pos.z) > int(render_distance)) {
-
-            Log::error("Weird chunk pos requested");
-        }
-
         // if (chunk_pos.y < -1) {
         //     Log::error("Requested chunk under ground");
         // }

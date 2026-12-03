@@ -135,20 +135,22 @@ uint to_index(ivec3 p, uint bits) {
     return p.x + (p.y  << bits) + (p.z << (bits * 2));
 }
 
-DdaState init_dda(vec3 origin, vec3 dir, uint scale_bits, uint scale) {
+DdaState init_dda(vec3 origin, vec3 dir, uint scale_bits, uint scale, bvec3 mask) {
     DdaState state;
 
     state.pos = ivec3(floor(origin)) >> scale_bits;
     state.unit_step = ivec3(sign(dir));
     state.t = 0.0;
+    state.mask = mask;
+
 
     for (int axis = 0; axis < 3; axis++) {
         if (abs(dir[axis]) < EPSILON) {
             state.next_t[axis] = INFINITY;
             state.delta_t[axis] = INFINITY;
         } else {
-            uint next_boundary = (state.pos[axis] << scale_bits) + uint(step(0, dir[axis])) * scale;
-            state.next_t[axis] = (next_boundary - origin[axis]) / dir[axis];
+            int next_boundary = (state.pos[axis] << scale_bits) + int(step(0, dir[axis])) * int(scale);
+            state.next_t[axis] = float(next_boundary - origin[axis]) / dir[axis];
             state.delta_t[axis] = scale / abs(dir[axis]);
         }
     }
@@ -162,9 +164,39 @@ void dda_step(inout DdaState state) {
     state.t = dot(vec3(state.mask), state.next_t);
     state.next_t += vec3(state.mask) * state.delta_t;
     state.pos += ivec3(state.mask) * state.unit_step;
+
+    // if (state.next_t.x < state.next_t.y) {
+    //     if (state.next_t.x < state.next_t.z) {
+    //
+    //         state.t = state.next_t.x;
+    //         state.next_t.x += state.delta_t.x;
+    //         state.pos.x += state.unit_step.x;
+    //         state.mask = bvec3(true, false, false);
+    //     }
+    //     else {
+    //         state.t = state.next_t.z;
+    //         state.next_t.z += state.delta_t.z;
+    //         state.pos.z += state.unit_step.z;
+    //         state.mask = bvec3(false, false, true);
+    //     }
+    // }
+    // else {
+    //     if (state.next_t.y < state.next_t.z) {
+    //         state.t = state.next_t.y;
+    //         state.next_t.y += state.delta_t.y;
+    //         state.pos.y += state.unit_step.y;
+    //         state.mask = bvec3(false, true, false);
+    //     }
+    //     else {
+    //         state.t = state.next_t.z;
+    //         state.next_t.z += state.delta_t.z;
+    //         state.pos.z += state.unit_step.z;
+    //         state.mask = bvec3(false, false, true);
+    //     }
+    // }
 }
 
-HitResult cast_voxels(Chunk chunk, uint brick_index, vec3 origin, vec3 dir) {
+HitResult cast_voxels(Chunk chunk, uint brick_index, vec3 origin, vec3 dir, bvec3 mask) {
     origin = clamp(origin, vec3(0.0001), vec3(7.9999));
 
     HitResult result;
@@ -176,13 +208,13 @@ HitResult cast_voxels(Chunk chunk, uint brick_index, vec3 origin, vec3 dir) {
 
     uint scale = 1 << lod;
 
-    DdaState state = init_dda(origin, dir, lod, scale);
+    DdaState state = init_dda(origin, dir, lod, scale, mask);
 
     while (
         all(greaterThanEqual(state.pos, ivec3(0))) &&
         all(lessThan(state.pos, ivec3(int(brick_side))))
     ) {
-        uint voxel_index = to_index(state.pos, lod);
+        uint voxel_index = to_index(state.pos, BRICK_VOXEL_BITS - lod);
 
         uint voxel = get_voxel(base_pointer, voxel_index);
         if (voxel != 0) {
@@ -200,13 +232,13 @@ HitResult cast_voxels(Chunk chunk, uint brick_index, vec3 origin, vec3 dir) {
 }
 
 
-HitResult cast_bricks(Chunk chunk, vec3 origin, vec3 dir) {
+HitResult cast_bricks(Chunk chunk, vec3 origin, vec3 dir, bvec3 mask) {
     origin = clamp(origin, vec3(0.0001), vec3(31.9999));
 
     HitResult result;
     result.steps = 0;
 
-    DdaState state = init_dda(origin, dir, BRICK_VOXEL_BITS, BRICK_VOXEL_SIZE);
+    DdaState state = init_dda(origin, dir, BRICK_VOXEL_BITS, BRICK_VOXEL_SIZE, mask);
     while (
         all(greaterThanEqual(state.pos, ivec3(0))) &&
         all(lessThan(state.pos, ivec3(CHUNK_BRICK_SIZE)))
@@ -221,7 +253,8 @@ HitResult cast_bricks(Chunk chunk, vec3 origin, vec3 dir) {
                 chunk,
                 brick_index,
                 relative_hit_pos,
-                dir
+                dir,
+                state.mask
             );
 
             if (voxel_result.hit) {
@@ -244,7 +277,7 @@ HitResult cast_ray(vec3 origin, vec3 dir) {
     HitResult result;
     result.steps = 0;
 
-    DdaState state = init_dda(origin, dir, CHUNK_VOXEL_BITS, CHUNK_VOXEL_SIZE);
+    DdaState state = init_dda(origin, dir, CHUNK_VOXEL_BITS, CHUNK_VOXEL_SIZE, bvec3(0, 0, 0));
 
     uint grid_length_squared = grid_length * grid_length;
 
@@ -267,7 +300,7 @@ HitResult cast_ray(vec3 origin, vec3 dir) {
             ivec3 chunk_origin = state.pos << CHUNK_VOXEL_BITS;
             vec3 relative_hit_pos = origin + dir * state.t - chunk_origin;
 
-            HitResult brick_result = cast_bricks(chunk, relative_hit_pos, dir);
+            HitResult brick_result = cast_bricks(chunk, relative_hit_pos, dir, state.mask);
 
             if (brick_result.hit) {
                 brick_result.steps += result.steps;

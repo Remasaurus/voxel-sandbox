@@ -19,7 +19,7 @@ public:
     void render(const Camera &camera, bool update);
 
     // unsigned light_bounces = 2;
-    bool heatmap = true;
+    bool heatmap = false;
 
     static constexpr unsigned max_requests_per_frame = 1024;
 
