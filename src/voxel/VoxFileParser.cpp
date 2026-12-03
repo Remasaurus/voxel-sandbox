@@ -268,8 +268,8 @@ std::expected<VoxModel, parse_error>
     }
     size_t offset = sizeof(Header);
     // TODO LOG vox file version
-    const Chunk *main_chunk =
-        std::start_lifetime_as<Chunk>(file_buffer.data() + offset);
+    const VoxChunk *main_chunk =
+        std::start_lifetime_as<VoxChunk>(file_buffer.data() + offset);
     auto chunk_id =
         std::string_view(main_chunk->chunk_id, sizeof(main_chunk->chunk_id));
     if (chunk_id != "MAIN") {
@@ -280,44 +280,44 @@ std::expected<VoxModel, parse_error>
         Log::error("Main chunk has bytes");
         return std::unexpected(parse_error::main_chunk_has_bytes);
     }
-    offset += sizeof(Chunk);
+    offset += sizeof(VoxChunk);
     const size_t total_n_bytes_in_file = main_chunk->n_bytes_children + offset;
 
     std::vector<Model> models{};
     std::vector<std::variant<TransformNode, GroupNode, ShapeNode>> nodes{};
 
     while (offset < total_n_bytes_in_file) {
-        const Chunk *chunk =
-            std::start_lifetime_as<Chunk>(file_buffer.data() + offset);
+        const VoxChunk *chunk =
+            std::start_lifetime_as<VoxChunk>(file_buffer.data() + offset);
         chunk_id = std::string_view(chunk->chunk_id, sizeof(chunk->chunk_id));
 
         if (chunk_id == "PACK") {
             uint32_t n_models = *std::start_lifetime_as<uint32_t>(
-                file_buffer.data() + (offset + sizeof(Chunk))
+                file_buffer.data() + (offset + sizeof(VoxChunk))
             );
             models.reserve(n_models);
         } else if (chunk_id == "SIZE") {
             auto model_size = *std::start_lifetime_as<Size>(
-                file_buffer.data() + (offset + sizeof(Chunk))
+                file_buffer.data() + (offset + sizeof(VoxChunk))
             );
             models.emplace_back(Model{.voxels = {}, .bounds = model_size});
         } else if (chunk_id == "XYZI") {
             models.back().voxels =
-                parse_voxels(offset + sizeof(Chunk), file_buffer);
+                parse_voxels(offset + sizeof(VoxChunk), file_buffer);
                 auto& model_size = models.back().bounds;
                 size_t size = model_size.x * model_size.y * model_size.z;
 
         } else if (chunk_id == "RGBA") {
             Log::info("File has custom RGBA pallet (ignored)");
         } else if (chunk_id == "nTRN") {
-            insert(&nodes,parse_transform_node(file_buffer, offset + sizeof(Chunk)));
+            insert(&nodes,parse_transform_node(file_buffer, offset + sizeof(VoxChunk)));
         } else if (chunk_id == "nGRP") {
-            insert(&nodes,parse_group_node(file_buffer, offset + sizeof(Chunk)));
+            insert(&nodes,parse_group_node(file_buffer, offset + sizeof(VoxChunk)));
         } else if (chunk_id == "nSHP") {
-            insert(&nodes, parse_shape_node(file_buffer, offset + sizeof(Chunk)));
+            insert(&nodes, parse_shape_node(file_buffer, offset + sizeof(VoxChunk)));
         }
         offset +=
-            sizeof(Chunk) + chunk->n_bytes_chunk + chunk->n_bytes_children;
+            sizeof(VoxChunk) + chunk->n_bytes_chunk + chunk->n_bytes_children;
     }
     std::vector<InterVoxRepr> internal_voxels;
     // no transform nodes so just combining all the models into one

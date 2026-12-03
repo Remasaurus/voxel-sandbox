@@ -67,7 +67,7 @@ static constexpr std::array<Color, 256> default_palette = {
     0xff555555, 0xff444444, 0xff222222, 0xff111111
 };
 
-struct Chunk {
+struct VoxChunk {
     char chunk_id[4];
     uint32_t n_bytes_chunk;
     uint32_t n_bytes_children;
@@ -136,7 +136,7 @@ struct ShapeNode {
 
 static_assert(std::endian::native == std::endian::little);
 static_assert(sizeof(Header) == 8);
-static_assert(sizeof(Chunk) == 12);
+static_assert(sizeof(VoxChunk ) == 12);
 
 
 enum class parse_error {
