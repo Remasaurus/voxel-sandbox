@@ -120,8 +120,9 @@ struct HitResult {
 
 struct DdaState {
     ivec3 pos;
-    vec3 next_t; // Next t where we move 1 unit
-    vec3 delta_t; // How much do we add to t to move 1 unit
+    vec3 next_t; // Next t where we move 1 unit (sideDist)
+    vec3 delta_t; // How much do we add to t to move 1 unit (deltaDist)
+    bvec3 mask;
 
     ivec3 unit_step;
     float t;
@@ -137,10 +138,8 @@ uint to_index(ivec3 p, uint bits) {
 DdaState init_dda(vec3 origin, vec3 dir, uint scale_bits, uint scale) {
     DdaState state;
 
-    ivec3 dir_step = ivec3(step(0, dir));
-
     state.pos = ivec3(floor(origin)) >> scale_bits;
-    state.unit_step = dir_step * 2 - 1;
+    state.unit_step = ivec3(sign(dir));
     state.t = 0.0;
 
     for (int axis = 0; axis < 3; axis++) {
@@ -148,7 +147,7 @@ DdaState init_dda(vec3 origin, vec3 dir, uint scale_bits, uint scale) {
             state.next_t[axis] = INFINITY;
             state.delta_t[axis] = INFINITY;
         } else {
-            uint next_boundary = (state.pos[axis] << scale_bits) + dir_step[axis] * scale;
+            uint next_boundary = (state.pos[axis] << scale_bits) + uint(step(0, dir[axis])) * scale;
             state.next_t[axis] = (next_boundary - origin[axis]) / dir[axis];
             state.delta_t[axis] = scale / abs(dir[axis]);
         }
@@ -157,25 +156,12 @@ DdaState init_dda(vec3 origin, vec3 dir, uint scale_bits, uint scale) {
     return state;
 }
 
+
 void dda_step(inout DdaState state) {
-    if (state.next_t.x < state.next_t.y &&
-        state.next_t.x < state.next_t.z) {
-
-        state.t = state.next_t.x;
-        state.next_t.x += state.delta_t.x;
-        state.pos.x += state.unit_step.x;
-
-    } else if (state.next_t.y < state.next_t.z) {
-
-        state.t = state.next_t.y;
-        state.next_t.y += state.delta_t.y;
-        state.pos.y += state.unit_step.y;
-
-    } else { // state.next_t.z smallest
-        state.t = state.next_t.z;
-        state.next_t.z += state.delta_t.z;
-        state.pos.z += state.unit_step.z;
-    }
+    state.mask = lessThanEqual(state.next_t.xyz, min(state.next_t.yzx, state.next_t.zxy));
+    state.t = dot(vec3(state.mask), state.next_t);
+    state.next_t += vec3(state.mask) * state.delta_t;
+    state.pos += ivec3(state.mask) * state.unit_step;
 }
 
 HitResult cast_voxels(Chunk chunk, uint brick_index, vec3 origin, vec3 dir) {
@@ -201,7 +187,7 @@ HitResult cast_voxels(Chunk chunk, uint brick_index, vec3 origin, vec3 dir) {
         uint voxel = get_voxel(base_pointer, voxel_index);
         if (voxel != 0) {
             result.hit = true;
-            result.normal = vec3(1, 1, 1);
+            result.normal = -(vec3(state.mask) * sign(dir));
             return result;
         }
 
@@ -299,9 +285,6 @@ HitResult cast_ray(vec3 origin, vec3 dir) {
 
 
     result.hit = false;
-    // TODO: remove
-    result.normal = dir;
-    // result.normal = abs(vec3(state.pos) / 10);
     return result;
 }
 
@@ -321,9 +304,13 @@ void main() {
     vec3 dir = ray_direction(texelCoord, dims);
     HitResult result = cast_ray(camera_pos, dir);
 
+    vec3 background = vec3(0, 0, 0.1);
+
     if (bool(heatmap)) {
         imageStore(albedo, texelCoord, vec4(vec3(result.steps / 1000.0), 1));
-    } else {
+    } else if (result.hit) {
         imageStore(albedo, texelCoord, vec4(result.normal, 1));
+    } else {
+        imageStore(albedo, texelCoord, vec4(background, 1));
     }
 }

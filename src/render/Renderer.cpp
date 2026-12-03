@@ -136,6 +136,36 @@ void Renderer::process_request_buffer() {
         glm::ivec3 chunk_pos = offset + camera_chunk_pos;
         Chunk& chunk = voxel_map_.get_chunk(chunk_pos);
 
+        for (unsigned j = 0; j < Chunk::num_bricks; j++) {
+            if (!chunk.exists(j)) continue;
+
+            Brick& brick = chunk.at(j);
+
+            if (chunk_pos.y < 0) {
+                for (unsigned k = 0; k < Brick::num_voxels; k++) {
+                    if (brick.voxels[k].is_air()) {
+                        Log::error("Error brick has air");
+                    }
+                }
+            } else {
+                if (!brick.is_empty()) {
+                    Log::error("Error brick is not empty");
+                }
+            }
+        }
+
+        if (abs(chunk_pos.x) > int(render_distance) ||
+            abs(chunk_pos.y) > int(render_distance) ||
+            abs(chunk_pos.z) > int(render_distance)) {
+
+            Log::error("Weird chunk pos requested");
+        }
+
+        // if (chunk_pos.y < -1) {
+        //     Log::error("Requested chunk under ground");
+        // }
+
+
         ChunkUpdateInfo& info = upload_chunk_buffer_staging[i];
         Log::info("Index {} gets chunk ({}, {}, {})", index, chunk_pos.x, chunk_pos.y, chunk_pos.z);
 
