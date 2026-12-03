@@ -23,36 +23,104 @@
 // chunk.at maakt een brick
 // check if brick is empty and do no brickref chunk.at
 
-std::mt19937 TerrainGenerator::place_rng(int x, int z) {
+std::mt19937 TerrainGenerator::place_rng(int x, int z) const{
+                                                 //nice
     auto seed = std::seed_seq{69420u, static_cast<uint32_t>(x),static_cast<uint32_t>(z)};
     return std::mt19937(seed);
 }
 
-void TerrainGenerator::spawn_structures(Chunk *chunk, const glm::ivec3& pos) const {
+// TODO REWRITE THIS STAMP MODEL IS AN AI GENERATED FUNCTION 
+void TerrainGenerator::stamp_model(Chunk &chunk, const glm::ivec3 &chunk_pos, const VoxModel &model,const glm::ivec3 &anchor) const {
+    // Convert this chunk's coordinates into its minimum world-space voxel.
+    const auto vox_per_chunk = BrickIndexer::max_length * ChunkIndexer::max_length;
+    const glm::ivec3 chunk_min = chunk_pos * vox_per_chunk;
+
+    // Find the intersection of the model's world bounds and this chunk.
+    // Only voxels in this overlap need to be copied into this chunk.
+    const glm::ivec3 overlap_min = glm::max(chunk_min, anchor);
+    const glm::ivec3 overlap_max = glm::min(
+        chunk_min + glm::ivec3(vox_per_chunk),
+        anchor + model.dimensions
+    );
+
+    for (int z = overlap_min.z; z < overlap_max.z; ++z) {
+        for (int y = overlap_min.y; y < overlap_max.y; ++y) {
+            for (int x = overlap_min.x; x < overlap_max.x; ++x) {
+                // Convert the world position back to a position inside the model.
+                const glm::ivec3 model_pos = glm::ivec3{x, y, z} - anchor;
+
+                // The parser stores voxels with X changing fastest, then Y, then Z.
+                const std::size_t model_index =
+                    static_cast<std::size_t>(model_pos.x) +
+                    static_cast<std::size_t>(model_pos.y) * static_cast<size_t>(model.dimensions.x) +
+                    static_cast<std::size_t>(model_pos.z) *
+                        static_cast<size_t>(model.dimensions.x * model.dimensions.y);
+
+                const Voxel& voxel = model.voxels[model_index];
+
+                // Air in the model is transparent: it must not erase terrain.
+                if (voxel.material == Material::Air) {
+                    continue;
+                }
+
+                // Convert the world position to this chunk's local voxel position.
+                const glm::ivec3 local_pos = glm::ivec3{x, y, z} - chunk_min;
+
+                // Find which brick stores this voxel.
+                const auto brick_index = static_cast<std::uint8_t>(
+                    ChunkIndexer::to_index(local_pos >> BrickIndexer::shift));
+
+                // A missing brick has not been initialized with air. Initialize it
+                // before writing only part of its voxels.
+                const bool new_brick = !chunk.exists(brick_index);
+                Brick& brick = chunk.at(brick_index);
+                if (new_brick) {
+                    brick.voxels.fill(air);
+                }
+
+                // Convert the chunk-local position to an index inside that brick.
+                brick.voxels[BrickIndexer::to_index(local_pos)] = voxel;
+            }
+        }
+    }
+}
+
+void TerrainGenerator::spawn_structures(Chunk *chunk, const glm::ivec3& pos, int ground_y) const {
     const auto& model = vox_models[0];
     if(model.voxels.empty()) {
         return;
     }
     const auto vox_per_chunk = BrickIndexer::max_length * ChunkIndexer::max_length;
-    const int n_of_chunks_reached_z = model.dimensions.z + (vox_per_chunk-1) / vox_per_chunk;
-    const int n_of_chunks_reached_x = model.dimensions.x + (vox_per_chunk-1) / vox_per_chunk;
+    const int n_of_chunks_reached_z = (model.dimensions.z + vox_per_chunk-1) / vox_per_chunk;
+    const int n_of_chunks_reached_x = (model.dimensions.x + vox_per_chunk-1) / vox_per_chunk;
 
     // we check chunks that could have spawned a model that ends party up in this one
     for(int z = pos.z - n_of_chunks_reached_z; z<=pos.z; z++){
         for(int x = pos.x - n_of_chunks_reached_x; x<=pos.x; x++){
+            auto rng = place_rng(x, z);
+
+            if(rng() % (64*3) != 0) {
+                continue;
+            }
+            const glm::ivec3 spawn_point{
+                x * vox_per_chunk + static_cast<int>(rng() % vox_per_chunk),
+                ground_y,
+                z * vox_per_chunk + static_cast<int>(rng() % vox_per_chunk)
+            };
+
+            stamp_model(*chunk,pos,model,spawn_point);
         }
     }
-
 }
 
 TerrainGenerator::TerrainGenerator() {
+    // TODO MAKE PALETTE NOT DOGSHIT
     std::array<Voxel, 256> voxel_palette{};
     voxel_palette.fill(dirt);
-    std::filesystem::path file_path = "../VoxFiles/test.vox";
+    std::array<std::filesystem::path, 3> file_paths {"vox_files/PineFluffy.vox", "vox_files/T-Rex.vox", "vox_files/Fall_Tree.vox"};
 
-    auto parsed_vox_model = parse_vox_file(file_path, voxel_palette);
-    if(parsed_vox_model) {
-        vox_models[0] = std::move(*parsed_vox_model);
+    for(size_t i = 0; i< 3; i++) {
+        vox_models[i] = *parse_vox_file(file_paths[i], voxel_palette);
     }
 }
 
@@ -77,7 +145,7 @@ Chunk TerrainGenerator::get_chunk(const glm::ivec3& pos) {
         }
     }
     // second pass to fill it with vox models
-    spawn_structures(&chunk, pos);
+    spawn_structures(&chunk, pos, height);
     return chunk;
 }
 
