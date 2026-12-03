@@ -136,7 +136,7 @@ void Renderer::process_request_buffer() {
     for (unsigned i = 0; i < request_count; i++) {
         unsigned index = request_buffer_staging[i].index;
         glm::ivec3 grid_pos = to_pos(index, grid_length);
-        glm::ivec3 offset = get_wrapped_offset(grid_pos, camera_chunk_pos, static_cast<int>(grid_length));
+        glm::ivec3 offset = get_wrapped_offset(grid_pos, camera_grid_pos, static_cast<int>(grid_length));
         glm::ivec3 chunk_pos = offset + camera_chunk_pos;
         Chunk& chunk = voxel_map_.get_chunk(chunk_pos);
 

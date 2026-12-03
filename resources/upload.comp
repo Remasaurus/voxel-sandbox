@@ -62,8 +62,9 @@ void main() {
     // if (loaded != 0) return;
 
     uint brick_count = bitCount(brick_mask0) + bitCount(brick_mask1);
-    uint brick_stride_bytes = 512 >> (lod * 3);
-    uint brick_stride_uint = brick_stride_bytes >> 2; // divides by 4;
+    // uint brick_stride_bytes = 512 >> (lod * 3);
+    // uint brick_stride_uint = brick_stride_bytes >> 2; // divides by 4;
+    uint brick_stride_uint = 128 >> (lod * 3);
 
     uint copy_count = brick_stride_uint * brick_count;
 
