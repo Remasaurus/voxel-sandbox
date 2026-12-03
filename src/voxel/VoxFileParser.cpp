@@ -165,7 +165,7 @@ struct InterVoxRepr {
 };
 
 // TODO do i need to return dimensions? 
-std::vector<Voxel> convert_to_flat_3d_voxel_vec(const std::vector<InterVoxRepr> intervox_vec, const std::array<Voxel, 256> &voxel_palette) {
+VoxModel convert_to_flat_3d_voxel_vec(const std::vector<InterVoxRepr> intervox_vec, const std::array<Voxel, 256> &voxel_palette) {
     glm::ivec3 min{INT32_MAX};
     glm::ivec3 max{INT32_MIN};
     
@@ -188,7 +188,7 @@ std::vector<Voxel> convert_to_flat_3d_voxel_vec(const std::vector<InterVoxRepr> 
         size_t index = static_cast<size_t>(vox_pos_x + vox_pos_y * width + vox_pos_z  * (width * height));
         output[index] = voxel_palette[inter_vox.color_index];
     }
-    return output;
+    return {output, dimensions};
 }
 
 //https://en.cppreference.com/cpp/utility/variant/visit
@@ -237,7 +237,7 @@ void DFS(
 
 } // namespace
 
-std::expected<std::vector<Voxel>, parse_error>
+std::expected<VoxModel, parse_error>
     parse_vox_file(std::filesystem::path file_path, const std::array<Voxel, 256>& voxel_palette) {
     if (file_path.extension() != ".vox") {
         Log::error(

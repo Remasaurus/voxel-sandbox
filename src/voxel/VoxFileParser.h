@@ -2,6 +2,7 @@
 
 #include <expected>
 #include <filesystem>
+#include <glm/ext/vector_int3.hpp>
 #include <glm/fwd.hpp>
 #include <vector>
 #include "Voxel.h"
@@ -145,5 +146,10 @@ enum class parse_error {
     main_chunk_has_bytes
 };
 
-[[nodiscard]] std::expected<std::vector<Voxel>, parse_error>
+struct VoxModel {
+    std::vector<Voxel> voxels;
+    glm::ivec3 dimensions;
+};
+
+[[nodiscard]] std::expected<VoxModel, parse_error>
     parse_vox_file(std::filesystem::path file_path, const std::array<Voxel, 256>& voxel_palette);
