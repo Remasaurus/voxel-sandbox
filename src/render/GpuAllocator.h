@@ -2,22 +2,27 @@
 
 #include "Buffer.h"
 #include <cstdint>
-#define GLM_ENABLE_EXPERIMENTAL // Needed for hashing glm::ivec3
-#include <glm/gtx/hash.hpp>
-#include <glm/glm.hpp>
+#include <map>
 #include <unordered_map>
+
+struct Allocation {
+    std::uint32_t offset;
+    std::uint32_t size;
+};
 
 class GpuAllocator {
 public:
     GpuAllocator();
-    std::uint32_t get_base(unsigned index, unsigned count);
+    std::uint32_t get_base(std::uint32_t index, std::uint32_t count);
 
 private:
+    std::uint32_t allocate(std::uint32_t index,  std::uint32_t count);
+    std::uint32_t reallocate(std::uint32_t index, std::uint32_t count, Allocation prev_alloc);
+
     std::uint32_t current_offset = 0;
-
-    std::unordered_map<std::uint32_t, std::uint32_t> index_to_pointer;
-
+    
+    std::unordered_map<std::uint32_t, Allocation> index_to_allocation;
+    std::map<std::uint32_t, std::uint32_t> free_list;
+    
     Buffer buffer;
 };
-
-
