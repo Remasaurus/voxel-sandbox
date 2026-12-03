@@ -1,6 +1,6 @@
 #version 460 core
 
-layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
 struct Chunk {
     uint brick_mask[2];
@@ -25,6 +25,7 @@ layout(std430, binding = 4) readonly buffer RequestBuffer {
 };
 
 struct ChunkUpdateInfo {
+    uint chunk_index;
     uint brick_mask[2];
     uint ptr_load_req_lod;
     uint upload_voxel_base_pointer;
@@ -38,9 +39,14 @@ layout(std430, binding = 6) readonly buffer UploadVoxelBuffer {
     uint upload_voxel_buffer[];
 };
 
+uniform uint upload_count;
+
 void main() {
-    uint idx = gl_WorkGroupID.x;
-    uint chunk_idx = request_buffer[idx].chunk_index;
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= upload_count) return;
+
+    uint chunk_idx = upload_buffer[idx].chunk_index;
 
     uint brick_mask0 = upload_buffer[idx].brick_mask[0];
     uint brick_mask1 = upload_buffer[idx].brick_mask[1];
@@ -56,8 +62,8 @@ void main() {
     // if (loaded != 0) return;
 
     uint brick_count = bitCount(brick_mask0) + bitCount(brick_mask1);
-    uint brick_stride_bytes = 1 << (lod * 3);
-    uint brick_stride_uint = brick_stride_bytes / 4;
+    uint brick_stride_bytes = 512 >> (lod * 3);
+    uint brick_stride_uint = brick_stride_bytes >> 2; // divides by 4;
 
     uint copy_count = brick_stride_uint * brick_count;
 

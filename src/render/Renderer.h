@@ -18,8 +18,8 @@ public:
 
     void render(const Camera &camera, bool update);
 
-    unsigned light_bounces = 2;
-    bool heatmap = false;
+    // unsigned light_bounces = 2;
+    bool heatmap = true;
 
     static constexpr unsigned max_requests_per_frame = 1024;
 
@@ -70,6 +70,7 @@ private:
 
     // streaming resources
     struct ChunkUpdateInfo {
+        std::uint32_t chunk_index;
         std::uint32_t brick_mask[2];
         std::uint32_t lod: 2;
         std::uint32_t requested: 1;
@@ -77,7 +78,7 @@ private:
         std::uint32_t base_pointer: 28;
         std::uint32_t voxel_base_pointer;
     };
-    static_assert(sizeof(ChunkUpdateInfo) == 16);
+    static_assert(sizeof(ChunkUpdateInfo) == 20);
 
     struct Request {
         unsigned index;

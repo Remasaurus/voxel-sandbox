@@ -5,6 +5,32 @@
 #include "Renderer.h"
 #include "../Log.h"
 
+namespace {
+    // lod = 0: 8x8x8 brick
+    // lod = 1: 4x4x4 brick
+    // lod = 2: 2x2x2 brick
+    // lod = 3: 1x1x1 brick
+    std::uint32_t get_lod_level(unsigned distance) {
+
+        static std::array<std::uint32_t, 3> lod_max_distances = {
+            5,
+            10,
+            20,
+        };
+
+        for (unsigned i = 0; i < lod_max_distances.size(); i++) {
+            if (distance < lod_max_distances[i]) return i;
+        }
+
+        return lod_max_distances.size();
+    }
+
+    // faster than std::ceil(n / 4) * 4;
+    unsigned int round_up_to_4(unsigned n) {
+        return (n + 3) & ~3u;
+    }
+}
+
 Renderer::Renderer(VoxelMap& voxel_map): voxel_map_(voxel_map) {
     Log::info("Initializing shaders");
     glCreateVertexArrays(1, &empty_vao);
@@ -23,7 +49,7 @@ Renderer::Renderer(VoxelMap& voxel_map): voxel_map_(voxel_map) {
     request_buffer.write(0, sizeof(zero), &zero);
 
     // Initialize upload_buffer
-    unsigned upload_buffer_byte_count = max_requests_per_frame * sizeof(ChunkUpdateInfo) + 4;
+    unsigned upload_buffer_byte_count = max_requests_per_frame * sizeof(ChunkUpdateInfo);
     upload_chunk_buffer = Buffer(upload_buffer_byte_count);
     upload_chunk_buffer.bind_buffer_base(5);
     upload_chunk_buffer_staging.reserve(max_requests_per_frame);
@@ -80,46 +106,60 @@ void Renderer::process_request_buffer() {
 
         ChunkUpdateInfo& info = upload_chunk_buffer_staging[i];
 
+        // TODO: allocate only neccesary
+        info.chunk_index = index;
+        info.base_pointer = voxel_allocator.get_base(index, 512 * 64); 
+
+        // unsigned dist = static_cast<unsigned>(glm::length2(pos - camera_chunk_pos));
+        info.loaded = 1;
+        info.requested = 0;
+        info.lod = 0; // get_lod_level(dist);
+
+        // Divide by 4 because OpenGL uses 32bit uint.
+        info.voxel_base_pointer = upload_voxel_buffer_staging.size() >> 2;
+
+
         std::uint64_t mask = chunk.insert(
             std::back_inserter(upload_voxel_buffer_staging), info.lod
         );
         std::memcpy(info.brick_mask, &mask, sizeof(mask));
 
-        // TODO: allocate only neccesary
-        info.base_pointer = voxel_allocator.get_base(index, 512 * 64); 
-
-        // int dist = glm::length2(previous_camera_chunk - request_buffer_staging[i].pos);
-        info.loaded = 1;
-        info.requested = 0;
-        info.lod = 3;
-        info.voxel_base_pointer = upload_voxel_buffer_staging.size();
+        // OpenGL uses 32bit integers, so we have to fill it until the boundary
+        upload_voxel_buffer_staging.resize(
+            round_up_to_4(
+                upload_voxel_buffer_staging.size()
+            )
+        );
     }
-
-    // reset count
-    std::uint32_t zero = 0;
-    request_buffer.write(0, sizeof(zero), &zero);
 }
 
 void Renderer::sync_upload_buffer() {
     if (upload_chunk_buffer_staging.size()) {
+        Log::info("{}", upload_chunk_buffer_staging.size());
+        upload_chunk_buffer.write(upload_chunk_buffer_staging);
         upload_chunk_buffer.write(upload_chunk_buffer_staging);
 
         if (!upload_voxel_buffer_staging.empty()) {
 
-            if (upload_voxel_buffer.size() < upload_voxel_buffer_staging.size()) {
-                unsigned new_size = std::bit_ceil(upload_voxel_buffer_staging.size());
-                Log::info("Reallocating voxel upload buffer {} bytes", new_size);
-                upload_voxel_buffer = Buffer(new_size);
-                upload_voxel_buffer.bind_buffer_base(6);
-            }
-
-            upload_voxel_buffer.write(upload_voxel_buffer_staging);
+            // if (upload_voxel_buffer.size() < upload_voxel_buffer_staging.size()) {
+            //     unsigned new_size = std::bit_ceil(upload_voxel_buffer_staging.size());
+            //     Log::info("Reallocating voxel upload buffer {} bytes", new_size);
+            //     upload_voxel_buffer = Buffer(new_size);
+            //     upload_voxel_buffer.bind_buffer_base(6);
+            // }
+            //
+            // upload_voxel_buffer.write(upload_voxel_buffer_staging);
         }
 
         upload_shader.use();
-        glDispatchCompute(upload_chunk_buffer_staging.size(), 1, 1);
+        upload_shader.set_uniform("upload_count", unsigned(upload_chunk_buffer_staging.size()));
+        glDispatchCompute(std::ceil(upload_chunk_buffer_staging.size() / 64.0), 1, 1);
         upload_chunk_buffer_staging.clear();
         upload_voxel_buffer_staging.clear();
+
+        // reset count
+        std::uint32_t zero = 0;
+        request_buffer.write(0, sizeof(zero), &zero);
     }
 }
 
@@ -158,7 +198,7 @@ void Renderer::render(const Camera &camera, bool update) {
 
     // Raycast voxel
     raycast_shader.use();
-    raycast_shader.set_uniform("pos", camera.position);
+    raycast_shader.set_uniform("camera_pos", camera.position);
     raycast_shader.set_uniform("x_axis", camera.right);
     raycast_shader.set_uniform("y_axis", camera.up);
     raycast_shader.set_uniform("dir", camera.front);

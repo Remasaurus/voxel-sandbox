@@ -96,6 +96,7 @@ target_sources(
         src/voxel/VoxFileParser.cpp
         src/voxel/VoxelMap.cpp
         src/voxel/TerrainGenerator.cpp
+        src/voxel/VoxelSimulator.cpp
         glad/src/gl.c
 )
 

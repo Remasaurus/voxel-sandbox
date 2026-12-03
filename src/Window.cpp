@@ -128,6 +128,7 @@ Window::Window() {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
     glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, true);
     glfwWindowHint(GLFW_SCALE_FRAMEBUFFER, true);
+    glfwWindowHint(GLFW_DOUBLEBUFFER, true);
 
     glfwSetErrorCallback(error_callback);
 

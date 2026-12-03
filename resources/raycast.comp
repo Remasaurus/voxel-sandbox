@@ -25,6 +25,7 @@ layout(std430, binding = 4) buffer RequestBuffer {
     Request request_buffer[];
 };
 
+
 layout(rgba32f) uniform writeonly image2D albedo;
 uniform float focal_length;
 uniform vec3 camera_pos;
@@ -36,17 +37,34 @@ uniform uint render_distance;
 uniform uint grid_length;
 uniform int heatmap;
 
-const uint LOD_BITS = 3;
+const uint LOD_MASK = 3;
 const uint REQUEST_BIT = 4;
 const uint LOAD_BIT = 8;
 const uint BASE_POINTER_SHIFT = 4;
-const uint CHUNK_SIZE = 32; // 4bricks * 8voxels
+
+const uint CHUNK_BRICK_SIZE = 4; // 4bricks
+const uint CHUNK_BRICK_BITS = 2; // 2^2 = 4
+const uint CHUNK_BRICK_MASK = 3; // 2^2 - 1 = 3
+const uint CHUNK_VOXEL_SIZE = 32; // 4bricks * 8voxels
+const uint CHUNK_VOXEL_BITS = 5; // 2^5 = 32
+                                 //
+const uint BRICK_VOXEL_STRIDE = 512; // 8 * 8 * 8 = 512
+const uint BRICK_VOXEL_SIZE = 8; // 8voxels
+const uint BRICK_VOXEL_BITS = 3; // 2^3 = 8
+const uint BRICK_VOXEL_MASK = 7; // 2^3 - 1 = 7
+
+const uint UINT8_MASK = 255;
 
 int ambient_occlusion_corner(bool side1, bool side2, bool corner) {
     if (side1 && side2) {
         return 0;
     }
     return 3 - (int(side1) + int(side2) + int(corner));
+}
+
+uint wrap(int x, int y) {
+    return x % y;
+    // return x - y * int(floor(x / y));
 }
 
 uint get_brick_before_count(Chunk chunk, uint brick_index) {
@@ -60,12 +78,27 @@ uint get_brick_before_count(Chunk chunk, uint brick_index) {
 }
 
 uint get_brick_base_pointer(Chunk chunk, uint brick_index, uint lod) {
-    uint brick_stride = (1 << (lod * 3));
+    uint brick_stride = 512 >> (lod * 3);
     uint before_count = get_brick_before_count(chunk, brick_index);
+    uint base_pointer = chunk.ptr_load_req_lod >> BASE_POINTER_SHIFT;
+    return base_pointer + brick_stride * before_count;
+}
 
-    uint chunk_base = chunk.ptr_load_req_lod >> BASE_POINTER_SHIFT;
+uint get_voxel(uint base_pointer, uint voxel_index) {
+    uint uint_index = voxel_index >> 2;
+    uint byte_index = voxel_index & 3;
+    uint shift = byte_index << 3; // * 8
+                                  //
+    return (voxel_buffer[base_pointer + uint_index] >> shift) & UINT8_MASK;
+}
 
-    return chunk_base + brick_stride * before_count;
+bool is_brick_solid(Chunk chunk, uint brick_index) {
+    if (brick_index < 32) {
+        return (chunk.brick_mask[0] & (1 << brick_index)) != 0;
+    }
+
+    uint mask1_index = brick_index - 32;
+    return (chunk.brick_mask[1] & (1 << mask1_index)) != 0;
 }
 
 void request_chunk(uint chunk_index) {
@@ -94,34 +127,32 @@ struct DdaState {
 
     ivec3 unit_step;
     float t;
-    int scale;
 };
 
 const float EPSILON = 1e-8;
 const float INFINITY = 1.0 / 0.0;
 
-// Bitwise AND is possible if we know size is power of 2.
-uint to_index(ivec3 p, uint size, uint size_squared) {
-    return (p.x % size) + (p.y % size) * size + (p.z % size) * size_squared;
+uint to_index(ivec3 p, uint mask, uint bits) {
+    return (p.x & mask) + ((p.y & mask) << bits) + ((p.z & mask) << (bits * 2));
 }
 
-DdaState init_dda(vec3 origin, vec3 dir, int scale) {
+DdaState init_dda(vec3 origin, vec3 dir, uint scale_bits, uint scale) {
     DdaState state;
 
-    state.pos = ivec3(floor(origin));
+    ivec3 voxel_pos = ivec3(floor(origin));
     ivec3 dir_step = ivec3(step(0, dir));
+
+    state.pos = voxel_pos >> scale_bits;
     state.unit_step = dir_step * 2 - 1;
     state.t = 0.0;
-    state.scale = scale;
-
 
     for (int axis = 0; axis < 3; axis++) {
         if (abs(dir[axis]) < EPSILON) {
             state.next_t[axis] = INFINITY;
             state.delta_t[axis] = INFINITY;
         } else {
-            float next_boundary = state.pos[axis] + dir_step[axis];
-            state.next_t[axis] = scale * (next_boundary - origin[axis]) / dir[axis];
+            uint next_boundary = (state.pos[axis] << scale_bits) + dir_step[axis] * scale;
+            state.next_t[axis] = (next_boundary - origin[axis]) / dir[axis];
             state.delta_t[axis] = scale / abs(dir[axis]);
         }
     }
@@ -150,42 +181,95 @@ void dda_step(inout DdaState state) {
     }
 }
 
-HitResult cast_voxels(ivec3 start_pos, vec3 origin, vec3 dir, uint lod) {
+HitResult cast_voxels(Chunk chunk, uint brick_index, vec3 origin, vec3 dir) {
     HitResult result;
-    result.hit = false;
     result.steps = 0;
-    result.normal = dir;
 
+    uint lod = chunk.ptr_load_req_lod & LOD_MASK;
+    uint brick_side = BRICK_VOXEL_SIZE >> lod;
+    uint base_pointer = get_brick_base_pointer(chunk, brick_index, lod);
+
+    uint scale = 1 << lod;
+    uint mask = scale - 1;
+
+    DdaState state = init_dda(origin, dir, lod, scale);
+
+    while (
+        all(greaterThanEqual(state.pos, ivec3(0))) &&
+        all(lessThan(state.pos, ivec3(int(brick_side))))
+    ) {
+        uint voxel_index = to_index(state.pos, mask, lod);
+
+        uint voxel = get_voxel(base_pointer, voxel_index);
+        if (voxel != 0) {
+            result.hit = true;
+            result.normal = vec3(1, 1, 1);
+            return result;
+        }
+
+        dda_step(state);
+        result.steps++;
+    }
+
+    result.hit = false;
     return result;
 }
 
-HitResult cast_bricks(Chunk chunk, ivec3 chunk_pos, vec3 origin, vec3 dir) {
+
+HitResult cast_bricks(Chunk chunk, vec3 origin, vec3 dir) {
     HitResult result;
-    result.hit = false;
     result.steps = 0;
-    result.normal = dir;
 
+    DdaState state = init_dda(origin, dir, BRICK_VOXEL_BITS, BRICK_VOXEL_SIZE);
+    while (
+        all(greaterThanEqual(state.pos, ivec3(0))) &&
+        all(lessThan(state.pos, ivec3(CHUNK_BRICK_SIZE)))
+    ) {
+        uint brick_index = to_index(state.pos, CHUNK_BRICK_MASK, CHUNK_BRICK_BITS);
+        if (is_brick_solid(chunk, brick_index)) {
 
+            ivec3 brick_origin = state.pos << BRICK_VOXEL_BITS;
+            vec3 relative_hit_pos = origin + dir * state.t - brick_origin;
 
+            HitResult voxel_result = cast_voxels(
+                chunk,
+                brick_index,
+                relative_hit_pos,
+                dir
+            );
 
+            if (voxel_result.hit) {
+                voxel_result.steps += result.steps;
+                return voxel_result;
+            }
+
+            result.steps += voxel_result.steps;
+        }
+
+        dda_step(state);
+        result.steps++;
+    }
+
+    result.hit = false;
     return result;
 }
 
 HitResult cast_ray(vec3 origin, vec3 dir) {
     HitResult result;
-    result.hit = false;
     result.steps = 0;
-    result.normal = dir;
 
-    DdaState state = init_dda(origin / CHUNK_SIZE, dir, int(CHUNK_SIZE));
-
-    // Assumes dir is normalized
-    float max_t = render_distance;
+    DdaState state = init_dda(origin, dir, CHUNK_VOXEL_BITS, CHUNK_VOXEL_SIZE);
 
     uint grid_length_squared = grid_length * grid_length;
 
-    while (state.t < max_t) {
-        uint chunk_index = to_index(state.pos, grid_length, grid_length_squared);
+    // Assumes dir is normalized
+    while (state.t < render_distance) {
+        uint chunk_index = 
+            wrap(state.pos.x, int(grid_length)) +
+            wrap(state.pos.y, int(grid_length)) * grid_length +
+            wrap(state.pos.z, int(grid_length)) * grid_length_squared;
+
+
         Chunk chunk = chunk_grid[chunk_index];
 
         if ((chunk.ptr_load_req_lod & LOAD_BIT) == 0) {
@@ -194,9 +278,13 @@ HitResult cast_ray(vec3 origin, vec3 dir) {
         }
 
         if ((chunk.brick_mask[0] | chunk.brick_mask[1]) != 0) {
-            HitResult brick_result = cast_bricks(chunk, state.pos, origin, dir);
+            ivec3 chunk_origin = state.pos << CHUNK_VOXEL_BITS;
+            vec3 relative_hit_pos = origin + dir * state.t - chunk_origin;
+
+            HitResult brick_result = cast_bricks(chunk, relative_hit_pos, dir);
 
             if (brick_result.hit) {
+                brick_result.steps += result.steps;
                 return brick_result;
             }
 
@@ -206,10 +294,13 @@ HitResult cast_ray(vec3 origin, vec3 dir) {
         dda_step(state);
         result.steps++;
 
-        if (result.steps > 256) break;
+        // if (result.steps > 256) break;
     }
 
 
+    result.hit = false;
+    // TODO: remove
+    result.normal = dir;
     return result;
 }
 

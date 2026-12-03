@@ -10,10 +10,12 @@ void Brush::fill(VoxelMap &map, const glm::ivec3 &pos, Voxel new_voxel) {
     map.dispatch(
         bounding_box_min(pos), bounding_box_max(pos),
         [&](const glm::ivec3 &voxel_pos, Voxel &vox) {
-            if (!within_radius(pos, voxel_pos))
-                return;
-
-            if (vox.isAir()) {
+            (void)vox;
+            return within_radius(pos, voxel_pos);
+        },
+        [&](const glm::ivec3 &voxel_pos, Voxel &vox) {
+            (void)voxel_pos;
+            if (vox.is_air()) {
                 vox = new_voxel;
             }
         }
@@ -23,10 +25,12 @@ void Brush::fill(VoxelMap &map, const glm::ivec3 &pos, Voxel new_voxel) {
 void Brush::replace(VoxelMap &map, const glm::ivec3 &pos, Voxel new_voxel) {
     map.dispatch(
         bounding_box_min(pos), bounding_box_max(pos),
+        [&](const glm::ivec3 &voxel_pos, Voxel &vox) {
+            (void)vox;
+            return within_radius(pos, voxel_pos);
+        },
         [&](glm::ivec3 voxel_pos, Voxel &vox) {
-            if (!within_radius(pos, voxel_pos))
-                return;
-
+            (void)voxel_pos;
             vox = new_voxel;
         }
     );
@@ -35,12 +39,13 @@ void Brush::replace(VoxelMap &map, const glm::ivec3 &pos, Voxel new_voxel) {
 void Brush::ignite(VoxelMap &map, const glm::ivec3 &pos) {
     map.dispatch(
         bounding_box_min(pos), bounding_box_max(pos),
+        [&](const glm::ivec3 &voxel_pos, Voxel &vox) {
+            (void)vox;
+            return within_radius(pos, voxel_pos);
+        },
         [&](glm::ivec3 voxel_pos, Voxel &vox) {
-            if (!within_radius(pos, voxel_pos))
-                return;
-
-            // TODO: ignite vox
-            vox.data &= 0b101010;
+            (void)vox;
+            (void)voxel_pos;
         }
     );
 }

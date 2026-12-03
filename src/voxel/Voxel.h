@@ -18,6 +18,12 @@ struct Color {
     uint8_t alpha;
 };
 
+enum class VoxelLogic : std::uint8_t {
+    Static,
+    Liquid,
+    Powder,
+    Gas,
+};
 
 enum class Material : std::uint8_t {
     Air,
@@ -37,9 +43,34 @@ enum class Material : std::uint8_t {
     Steam,
 };
 
-struct Voxel {
-    std::uint8_t data;
+// 4 material
+// 2 logic
+// 2 ignition
 
-    bool isAir() { return data == 0; }
+
+struct Voxel {
+    VoxelLogic logic: 2;
+    Material material: 4;
+    std::uint8_t ignition: 2;
+
+
+    bool is_air() { return material == Material::Air; }
 };
 
+static_assert(sizeof(Voxel) == 1);
+
+constexpr Voxel dirt = {
+    .logic = VoxelLogic::Powder, 
+    .material = Material::Dirt,
+    .ignition = 0,
+};
+constexpr Voxel sand = {
+    .logic = VoxelLogic::Powder, 
+    .material = Material::Sand,
+    .ignition = 0,
+};
+constexpr Voxel air = {
+    .logic = VoxelLogic::Static, 
+    .material = Material::Air,
+    .ignition = 0,
+};

@@ -49,6 +49,7 @@ void Buffer::bind(unsigned target) {
 void Buffer::write(unsigned offset, unsigned size, const void* data) {
     assert(buffer);
     assert(offset + size <= buffer_size_);
+    assert(static_cast<int>(size) > 0);
     glNamedBufferSubData(
         buffer, offset, size, data
     );
