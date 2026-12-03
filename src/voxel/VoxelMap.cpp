@@ -28,7 +28,7 @@ bool Chunk::exists(std::uint8_t index) {
 
 bool Brick::is_empty() {
     for (unsigned i = 0; i < num_voxels; i++) {
-        if (voxels[i].is_air()) {
+        if (!voxels[i].is_air()) {
             return false;
         }
     }
