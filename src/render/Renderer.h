@@ -40,6 +40,7 @@ private:
     unsigned render_distance = 0;
     unsigned grid_length = 0;
     glm::ivec3 camera_chunk_pos{};
+    glm::ivec3 camera_grid_pos{};
 
     Shader raycast_shader;
     Framebuffer raycast_framebuffer;

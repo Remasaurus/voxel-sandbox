@@ -14,24 +14,28 @@ layout(std430, binding = 1) buffer ChunkGrid {
 
 uniform int axis_dir;
 uniform uint grid_length;
+uniform ivec3 camera_grid_pos;
 
+const uint REQUEST_BIT = 4;
 const uint LOAD_BIT = 8;
 
-void main() {
+uint wrapped_mod(int x, int y) {
+    return x - y * int(floor(float(x) / float(y)));
+}
 
-    int dir = sign(axis_dir);
-    uint axis = abs(axis_dir);
+void main() {
 
     if (any(greaterThanEqual(gl_GlobalInvocationID.xy, uvec2(grid_length)))) {
         return;
     }
 
-    // gl_GlobalInvocationID.xy represent the width and height of the plane and z the depth.
+    int render_distance = int(grid_length >> 1);
+    int dir = sign(axis_dir);
+    uint axis = abs(axis_dir) - 1;
 
-    ivec3 id = ivec3(gl_GlobalInvocationID);
-    if (dir < 0) {
-        id.z = (int(grid_length) - 1) - id.z;
-    }
+    // gl_GlobalInvocationID.xy represent the width and height of the plane and z the depth.
+    uvec3 id = gl_GlobalInvocationID;
+    id.z = wrapped_mod(camera_grid_pos[axis] - dir * render_distance + dir * int(id.z), int(grid_length));
 
     uvec3 coord;
     if (axis == 0) { // x
@@ -49,8 +53,7 @@ void main() {
         coord.y * grid_length +
         coord.z * grid_length * grid_length;
 
-    // chunk_grid[chunk_index].ptr_load_req_lod =
-        // chunk_grid[chunk_index].ptr_load_req_lod & ~LOAD_BIT;
+    chunk_grid[chunk_index].ptr_load_req_lod &= ~(REQUEST_BIT | LOAD_BIT);
 }
 
 

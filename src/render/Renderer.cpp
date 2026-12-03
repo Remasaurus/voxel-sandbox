@@ -134,8 +134,6 @@ void Renderer::process_request_buffer() {
     upload_chunk_buffer_staging.resize(request_count);
     upload_voxel_buffer_staging.clear();
 
-    glm::ivec3 camera_grid_pos = wrapped_mod(camera_chunk_pos, static_cast<int>(grid_length));
-
     for (unsigned i = 0; i < request_count; i++) {
         unsigned index = request_buffer_staging[i].index;
         glm::ivec3 grid_pos = to_pos(index, grid_length);
@@ -218,31 +216,34 @@ void Renderer::blit_framebuffer(const Camera& camera, Framebuffer& framebuffer) 
 void Renderer::update_camera(const Camera& camera) {
     glm::ivec3 current_chunk_pos = glm::ivec3(glm::floor(camera.position)) >> (ChunkIndexer::shift + BrickIndexer::shift);
 
+
     if (current_chunk_pos != camera_chunk_pos) {
+
         glm::ivec3 camera_delta = current_chunk_pos - camera_chunk_pos;
         Log::info("Camera moved {}, {}, {}", camera_delta.x, camera_delta.y, camera_delta.z);
 
+        camera_chunk_pos = current_chunk_pos;
+        camera_grid_pos = wrapped_mod(camera_chunk_pos, static_cast<int>(grid_length));
+
         unload_shader.use();
+        unload_shader.set_uniform("camera_grid_pos", camera_grid_pos);
         unload_shader.set_uniform("grid_length", grid_length);
 
         for (int axis = 0; axis < 3; axis++) {
             if (camera_delta[axis] == 0) continue;
 
-            if (camera_delta[axis] < 0) {
-                unload_shader.set_uniform("axis_dir", -axis);
-            } else {
-                unload_shader.set_uniform("axis_dir", axis);
-            }
+            unload_shader.set_uniform("axis_dir", camera_delta[axis] < 0 
+                    ? -(axis + 1) : (axis + 1));
 
+            Log::info("Unloading {} planes", static_cast<unsigned>(std::abs(camera_delta[axis])));
             glDispatchCompute(
                 std::ceil(grid_length / 8.0),
                 std::ceil(grid_length / 8.0),
                 static_cast<unsigned>(std::abs(camera_delta[axis]))
             );
         }
-        camera_chunk_pos = current_chunk_pos;
-    }
 
+    }
 }
 
 void Renderer::render(const Camera &camera, bool update) {

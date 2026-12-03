@@ -61,7 +61,7 @@ int ambient_occlusion_corner(bool side1, bool side2, bool corner) {
     return 3 - (int(side1) + int(side2) + int(corner));
 }
 
-uint wrap(int x, int y) {
+uint wrapped_mod(int x, int y) {
     return x - y * int(floor(float(x) / float(y)));
 }
 
@@ -287,18 +287,21 @@ HitResult cast_ray(vec3 origin, vec3 dir) {
     uint grid_length_squared = grid_length * grid_length;
 
     // Assumes dir is normalized
-    while (state.t < render_distance) {
+    while (state.t < render_distance - 0.0001) {
         uint chunk_index = 
-            wrap(state.pos.x, int(grid_length)) +
-            wrap(state.pos.y, int(grid_length)) * grid_length +
-            wrap(state.pos.z, int(grid_length)) * grid_length_squared;
+            wrapped_mod(state.pos.x, int(grid_length)) +
+            wrapped_mod(state.pos.y, int(grid_length)) * grid_length +
+            wrapped_mod(state.pos.z, int(grid_length)) * grid_length_squared;
 
 
         Chunk chunk = chunk_grid[chunk_index];
 
         if ((chunk.ptr_load_req_lod & LOAD_BIT) == 0) {
             request_chunk(chunk_index);
-            break;
+
+            if (state.t != 0) {
+                break;
+            }
         }
 
         if ((chunk.brick_mask[0] | chunk.brick_mask[1]) != 0) {

@@ -52,10 +52,10 @@ void Framebuffer::resize(unsigned width, unsigned height) {
     // color
     color_texture = Texture(width, height, GL_RGBA32F);
     color_texture.set_parameters({
-        { GL_TEXTURE_WRAP_S, GL_REPEAT },
-        { GL_TEXTURE_WRAP_T, GL_REPEAT },
-        { GL_TEXTURE_MIN_FILTER, GL_LINEAR },
-        { GL_TEXTURE_MAG_FILTER, GL_LINEAR },
+        { GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE },
+        { GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE  },
+        { GL_TEXTURE_MIN_FILTER, GL_NEAREST },
+        { GL_TEXTURE_MAG_FILTER, GL_NEAREST },
     });
     glNamedFramebufferTexture(
         framebuffer, GL_COLOR_ATTACHMENT0, color_texture.get(), 0
