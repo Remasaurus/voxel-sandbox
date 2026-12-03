@@ -1,7 +1,6 @@
 #include "TerrainGenerator.h"
 #include "VoxFileParser.h"
 #include "VoxelMap.h"
-#include <algorithm>
 #include <glm/ext/vector_int3.hpp>
 #include <random>
 #include <sys/types.h>
@@ -43,19 +42,18 @@ void TerrainGenerator::stamp_model(Chunk &chunk, const glm::ivec3 &chunk_pos, co
         anchor + model.dimensions
     );
 
-    for (int z = overlap_min.z; z < overlap_max.z; ++z) {
-        for (int y = overlap_min.y; y < overlap_max.y; ++y) {
-            for (int x = overlap_min.x; x < overlap_max.x; ++x) {
-                // Convert the world position back to a position inside the model.
-                const glm::ivec3 model_pos = glm::ivec3{x, y, z} - anchor;
+    const glm::ivec3 model_start = overlap_min - anchor;
+    const glm::ivec3 local_start = overlap_min - chunk_min;
+    const size_t model_slice_size = static_cast<size_t>(model.dimensions.x) *
+        static_cast<size_t>(model.dimensions.y);
 
-                // The parser stores voxels with X changing fastest, then Y, then Z.
-                const std::size_t model_index =
-                    static_cast<std::size_t>(model_pos.x) +
-                    static_cast<std::size_t>(model_pos.y) * static_cast<size_t>(model.dimensions.x) +
-                    static_cast<std::size_t>(model_pos.z) *
-                        static_cast<size_t>(model.dimensions.x * model.dimensions.y);
+    for (int z = 0; z < overlap_max.z - overlap_min.z; ++z) {
+        for (int y = 0; y < overlap_max.y - overlap_min.y; ++y) {
+            size_t model_index = static_cast<size_t>(model_start.x) +
+                static_cast<size_t>(model_start.y + y) * static_cast<size_t>(model.dimensions.x) +
+                static_cast<size_t>(model_start.z + z) * model_slice_size;
 
+            for (int x = 0; x < overlap_max.x - overlap_min.x; ++x, ++model_index) {
                 const Voxel& voxel = model.voxels[model_index];
 
                 // Air in the model is transparent: it must not erase terrain.
@@ -64,7 +62,7 @@ void TerrainGenerator::stamp_model(Chunk &chunk, const glm::ivec3 &chunk_pos, co
                 }
 
                 // Convert the world position to this chunk's local voxel position.
-                const glm::ivec3 local_pos = glm::ivec3{x, y, z} - chunk_min;
+                const glm::ivec3 local_pos = local_start + glm::ivec3{x, y, z};
 
                 // Find which brick stores this voxel.
                 const auto brick_index = static_cast<std::uint8_t>(
@@ -85,7 +83,7 @@ void TerrainGenerator::stamp_model(Chunk &chunk, const glm::ivec3 &chunk_pos, co
     }
 }
 
-void TerrainGenerator::spawn_structures(Chunk *chunk, const glm::ivec3& pos, int ground_y) const {
+void TerrainGenerator::spawn_structures(Chunk *chunk, const glm::ivec3& pos) const {
     const auto& model = vox_models[0];
     if(model.voxels.empty()) {
         return;
@@ -93,18 +91,21 @@ void TerrainGenerator::spawn_structures(Chunk *chunk, const glm::ivec3& pos, int
     const auto vox_per_chunk = BrickIndexer::max_length * ChunkIndexer::max_length;
     const int n_of_chunks_reached_z = (model.dimensions.z + vox_per_chunk-1) / vox_per_chunk;
     const int n_of_chunks_reached_x = (model.dimensions.x + vox_per_chunk-1) / vox_per_chunk;
+    std::uniform_int_distribution<int> height_distribution(0, 16);
 
     // we check chunks that could have spawned a model that ends party up in this one
     for(int z = pos.z - n_of_chunks_reached_z; z<=pos.z; z++){
         for(int x = pos.x - n_of_chunks_reached_x; x<=pos.x; x++){
             auto rng = place_rng(x, z);
+            auto terrain_rng = place_rng(x, z);
+            const int structure_ground_y = height_distribution(terrain_rng);
 
-            if(rng() % (64*3) != 0) {
+            if(rng() % (32) != 0) {
                 continue;
             }
             const glm::ivec3 spawn_point{
                 x * vox_per_chunk + static_cast<int>(rng() % vox_per_chunk),
-                ground_y,
+                structure_ground_y,
                 z * vox_per_chunk + static_cast<int>(rng() % vox_per_chunk)
             };
 
@@ -145,7 +146,7 @@ Chunk TerrainGenerator::get_chunk(const glm::ivec3& pos) {
         }
     }
     // second pass to fill it with vox models
-    spawn_structures(&chunk, pos, height);
+    spawn_structures(&chunk, pos);
     return chunk;
 }
 
