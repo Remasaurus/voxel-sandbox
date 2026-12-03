@@ -39,6 +39,8 @@ Application::Application(): voxel_map(terrain_generator), renderer(voxel_map) {
         };
     });
 
+    camera.position = {0, 3, 0};
+
     // Some window managers dont start window with resize event
     glm::vec2 size = window.size();
     camera.screen_size = glm::uvec2(size / pixels_per_ray);
@@ -93,7 +95,7 @@ void Application::render_options_menu(
         ImGui::Begin("Settings", nullptr, ImGuiWindowFlags_NoDecoration);
 
         ImGui::SeparatorText("General");
-        ImGui::SliderFloat("Movement speed", &movement_speed, 0, 1);
+        ImGui::SliderFloat("Movement speed", &movement_speed, 0, 100);
         ImGui::SliderFloat("Rotation speed", &rotation_speed, 0, 1);
         ImGui::SliderFloat("FOV", &camera.fov, 10, 120);
         if (ImGui::SliderFloat("Pixels per ray", &pixels_per_ray, 1, 4)) {
@@ -196,7 +198,7 @@ int Application::run() {
         // game update logic
         before = std::chrono::high_resolution_clock::now();
         glfwPollEvents();
-        camera.move(window.move_input(), 1.0 / 60.0); //TODO: dynamic deltatime
+        camera.move(window.move_input(), movement_speed / 60.0); //TODO: dynamic deltatime
         voxel_map.update();
         updating = std::chrono::high_resolution_clock::now() - before;
 

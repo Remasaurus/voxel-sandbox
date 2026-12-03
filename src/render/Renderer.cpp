@@ -37,6 +37,10 @@ namespace {
         return {x, y, z};
     }
 
+    glm::ivec3 wrapped_mod(glm::ivec3 v, int i) {
+        return ((v % i) + v) % i;
+    }
+
     glm::ivec3 get_wrapped_offset(glm::ivec3 grid_pos, glm::ivec3 camera_grid_pos, int grid_length) {
         glm::ivec3 offset;
         int max_offset = grid_length / 2;
@@ -127,7 +131,7 @@ void Renderer::process_request_buffer() {
     upload_chunk_buffer_staging.resize(request_count);
     upload_voxel_buffer_staging.clear();
 
-    glm::ivec3 camera_grid_pos = camera_chunk_pos % static_cast<int>(grid_length);
+    glm::ivec3 camera_grid_pos = wrapped_mod(camera_chunk_pos, static_cast<int>(grid_length));
 
     for (unsigned i = 0; i < request_count; i++) {
         unsigned index = request_buffer_staging[i].index;
@@ -153,11 +157,6 @@ void Renderer::process_request_buffer() {
                 }
             }
         }
-
-        // if (chunk_pos.y < -1) {
-        //     Log::error("Requested chunk under ground");
-        // }
-
 
         ChunkUpdateInfo& info = upload_chunk_buffer_staging[i];
         Log::info("Index {} gets chunk ({}, {}, {})", index, chunk_pos.x, chunk_pos.y, chunk_pos.z);
@@ -270,7 +269,7 @@ void Renderer::render(const Camera &camera, bool update) {
     raycast_framebuffer.as_texture().bind_image_texture(0, GL_WRITE_ONLY, GL_RGBA32F);
     glDispatchCompute(std::ceil(camera.size.x / 8.0), std::ceil(camera.size.y / 8.0), 1);
 
-    glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
+    glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_SHADER_STORAGE_BARRIER_BIT);
     // glMemoryBarrier(GL_ALL_BARRIER_BITS);
 
     process_request_buffer();

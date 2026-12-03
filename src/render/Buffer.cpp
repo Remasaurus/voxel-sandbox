@@ -8,6 +8,8 @@ Buffer::Buffer(unsigned buffer_size, unsigned usage): buffer_size_(buffer_size) 
         usage = GL_DYNAMIC_STORAGE_BIT;
     }
 
+    assert(static_cast<int>(buffer_size) > 0);
+
     glCreateBuffers(1, &buffer);
     glNamedBufferStorage(
         buffer, buffer_size, nullptr, usage

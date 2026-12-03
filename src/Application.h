@@ -20,7 +20,7 @@ public:
     static constexpr int tick_rate = 60;
 
 private:
-    float movement_speed = 0.5;
+    float movement_speed = 30;
     float rotation_speed = 0.5;
     float pixels_per_ray = 1;
 
