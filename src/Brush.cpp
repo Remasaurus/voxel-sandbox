@@ -12,8 +12,8 @@ void Brush::fill(VoxelMap &map, const glm::ivec3 &pos, Voxel new_voxel) {
     glm::ivec3 min = bounding_box_min(pos);
     glm::ivec3 max = bounding_box_max(pos);
 
-    Log::info("Bounding box min {}, {}, {}", min.x, min.y, min.z);
-    Log::info("Bounding box max {}, {}, {}", max.x, max.y, max.z);
+    // Log::info("Bounding box min {}, {}, {}", min.x, min.y, min.z);
+    // Log::info("Bounding box max {}, {}, {}", max.x, max.y, max.z);
 
     map.dispatch(
         min, max,
@@ -30,9 +30,6 @@ void Brush::fill(VoxelMap &map, const glm::ivec3 &pos, Voxel new_voxel) {
 void Brush::replace(VoxelMap &map, const glm::ivec3 &pos, Voxel new_voxel) {
     glm::ivec3 min = bounding_box_min(pos);
     glm::ivec3 max = bounding_box_max(pos);
-
-    Log::info("Bounding box min {}, {}, {}", min.x, min.y, min.z);
-    Log::info("Bounding box max {}, {}, {}", max.x, max.y, max.z);
 
     map.dispatch(
         min, max,
