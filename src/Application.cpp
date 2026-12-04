@@ -30,7 +30,7 @@ Application::Application() : voxel_map(terrain_generator), renderer(voxel_map) {
         }
     });
 
-    window.on_mouse_click([this](int button, int action, int mods) {
+    window.on_mouse_click([this](int button, int action, int mods) noexcept {
         (void)mods;
 
         if (button == GLFW_MOUSE_BUTTON_LEFT) {
@@ -219,7 +219,7 @@ int Application::run() {
         // brush logic // TODO: add ignite
         if (!show_settings && (left_down || right_down)) {
             Voxel vox = left_down ? sand : water;
-            brush.replace(voxel_map, camera.position + camera.front * 20.0f, vox);
+            brush.fill(voxel_map, camera.position + camera.front * 20.0f, vox);
         }
 
         voxel_map.update();
