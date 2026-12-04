@@ -22,6 +22,13 @@ void Window::cursor_pos_callback(GLFWwindow *window, double xpos, double ypos) {
     wnd->old_xpos = xpos;
     wnd->old_ypos = ypos;
 }
+
+void Window::cursor_click_callback(GLFWwindow *window, int button, int action, int mods) {
+    Window *wnd = static_cast<Window *>(glfwGetWindowUserPointer(window));
+    for (auto &callback : wnd->on_mouse_clicks) {
+        callback(button, action, mods);
+    }
+}
 void Window::size_callback(GLFWwindow *window, int width, int height) {
     Window *wnd = static_cast<Window *>(glfwGetWindowUserPointer(window));
 
@@ -74,6 +81,10 @@ void Window::on_keyup(int key, std::function<void()> &&f) {
 
 void Window::on_mouse_move(std::function<void(double, double)> &&f) {
     on_mouse_moves.push_back(std::move(f));
+}
+
+void Window::on_mouse_click(std::function<void(int, int, int)> &&f) {
+    on_mouse_clicks.emplace_back(std::move(f));
 }
 
 void Window::on_resize(std::function<void(int, int)> &&f) {
@@ -143,6 +154,7 @@ Window::Window() {
     glfwSetKeyCallback(window, key_callback);
     glfwGetCursorPos(window, &old_xpos, &old_ypos);
     glfwSetCursorPosCallback(window, cursor_pos_callback);
+    glfwSetMouseButtonCallback(window, cursor_click_callback);
 
     glfwSetFramebufferSizeCallback(window, size_callback);
 

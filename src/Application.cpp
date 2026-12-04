@@ -10,7 +10,7 @@
 
 using namespace std::chrono_literals;
 
-Application::Application(): voxel_map(terrain_generator), renderer(voxel_map) {
+Application::Application() : voxel_map(terrain_generator), renderer(voxel_map) {
 
     setup_imgui();
 
@@ -30,9 +30,25 @@ Application::Application(): voxel_map(terrain_generator), renderer(voxel_map) {
         }
     });
 
+    window.on_mouse_click([this](int button, int action, int mods) {
+        if (action != GLFW_PRESS) {
+            return;
+        }
+
+        Voxel vox;
+        if (button == GLFW_MOUSE_BUTTON_LEFT) {
+            vox = sand;
+        } else if (button == GLFW_MOUSE_BUTTON_RIGHT) {
+            vox = dirt;
+        }
+
+        // TODO: ignite
+        brush.fill(voxel_map, camera.position + camera.front * 10.0f, vox);
+    });
+
     window.on_resize([&](int width, int height) {
         Log::info("Resizing to {} x {}", width, height);
-        camera.screen_size = { width, height };
+        camera.screen_size = {width, height};
         camera.size = {
             camera.screen_size.x / pixels_per_ray,
             camera.screen_size.y / pixels_per_ray
@@ -104,9 +120,13 @@ void Application::render_options_menu(
                 camera.screen_size.y / pixels_per_ray
             };
         }
-        // ImGui::SliderScalar("Light Bounces", &renderer.light_bounces, 0u, 5u);
+        // ImGui::SliderScalar("Light Bounces", &renderer.light_bounces, 0u,
+        // 5u);
         unsigned min_render_distance = 20, max_render_distance = 160;
-        ImGui::SliderScalar("Render distance", ImGuiDataType_U32, &camera.render_distance, &min_render_distance, &max_render_distance);
+        ImGui::SliderScalar(
+            "Render distance", ImGuiDataType_U32, &camera.render_distance,
+            &min_render_distance, &max_render_distance
+        );
 
         ImGui::Checkbox("Heatmap", &renderer.heatmap);
 
@@ -198,7 +218,9 @@ int Application::run() {
         // game update logic
         before = std::chrono::high_resolution_clock::now();
         glfwPollEvents();
-        camera.move(window.move_input(), movement_speed / 60.0); //TODO: dynamic deltatime
+        camera.move(
+            window.move_input(), movement_speed / 60.0
+        ); // TODO: dynamic deltatime
         voxel_map.update();
         updating = std::chrono::high_resolution_clock::now() - before;
 
