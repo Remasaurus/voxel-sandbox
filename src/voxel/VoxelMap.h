@@ -21,6 +21,11 @@
 #include "Voxel.h"
 #include "VoxelSimulator.h"
 
+
+constexpr std::uint32_t to_index(glm::ivec3 pos, int width, int height) {
+    return static_cast<unsigned>(pos.x + pos.y * width + pos.z * width * height);
+}
+
 template <size_t Shift>
 struct BitIndexer {
 
@@ -138,12 +143,28 @@ public:
         simulator.mark_active(chunk, brick_index, brick_pos);
         if (!chunk.dirty) {
             chunk.dirty = true;
-            dirty_chunks.push_back(&chunk);
+            dirty_chunks.emplace_back(&chunk, brick_pos << ChunkIndexer::shift);
         }
     }
 
     std::optional<HitResult>
         raycast(glm::dvec3 origin, glm::dvec3 dir, double max_distance);
+
+
+    struct DirtyChunk {
+        Chunk* chunk;
+        glm::ivec3 chunk_pos;
+    };
+
+
+    DirtyChunk pop_dirty_chunk() {
+        if (dirty_chunks.empty()) return {};
+
+        auto dirty_chunk = dirty_chunks.back();
+
+        dirty_chunk.chunk->dirty = false;
+        return dirty_chunk;
+    }
 
 
     void update();
@@ -234,7 +255,7 @@ private:
 
     TerrainGenerator& terrain_generator;
 
-    std::vector<Chunk*> dirty_chunks;
+    std::vector<DirtyChunk> dirty_chunks;
 
     VoxelSimulator simulator;
 

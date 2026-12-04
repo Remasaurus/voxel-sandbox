@@ -119,8 +119,56 @@ void Renderer::allocate_chunk_grid(unsigned new_render_distance) {
     Log::info("Chunk grid is {} bytes ({} MiB)", chunk_grid_byte_count, chunk_grid_byte_count / (1024 * 1024));
 }
 
-void Renderer::process_dirty_sectors() {
-    
+void Renderer::write_chunk_to_staging(Chunk &chunk, std::uint32_t chunk_index) {
+
+    ChunkUpdateInfo info;
+
+    info.chunk_index = chunk_index;
+    info.lod = 0; // get_lod_level(dist);
+
+    // unsigned dist = static_cast<unsigned>(glm::length2(pos - camera_chunk_pos));
+    info.loaded = 1;
+    info.requested = 0;
+
+    // Divide by 4 because OpenGL uses 32bit uint.
+    info.voxel_base_pointer = upload_voxel_buffer_staging.size() >> 2;
+
+    std::uint64_t mask = chunk.insert(
+        std::back_inserter(upload_voxel_buffer_staging), info.lod
+    );
+    std::memcpy(info.brick_mask, &mask, sizeof(mask));
+
+    unsigned brick_stride = get_brick_stride(info.lod);
+    unsigned brick_count = static_cast<unsigned>(std::popcount(mask));
+    info.base_pointer = voxel_allocator.get_base(chunk_index, brick_stride * brick_count);
+
+    // OpenGL uses 32bit integers, so we have to fill it until the boundary
+    upload_voxel_buffer_staging.resize(
+        round_up_to_4(
+            upload_voxel_buffer_staging.size()
+        )
+    );
+
+    upload_chunk_buffer_staging.push_back(info);
+}
+
+void Renderer::process_dirty_chunks() {
+    VoxelMap::DirtyChunk dirty_chunk = voxel_map_.pop_dirty_chunk();
+
+    while (dirty_chunk.chunk) {
+        glm::ivec3 camera_to_dirty = dirty_chunk.chunk_pos - camera_chunk_pos;
+        if (glm::any(glm::greaterThan(glm::abs(camera_to_dirty), glm::ivec3(static_cast<int>(render_distance))))) {
+            continue;
+        }
+
+        glm::ivec3 chunk_grid_pos = wrapped_mod(dirty_chunk.chunk_pos, static_cast<int>(grid_length));
+        std::uint32_t chunk_index = to_index(chunk_grid_pos, grid_length);
+
+        write_chunk_to_staging(*dirty_chunk.chunk, chunk_index)
+
+        dirty_chunk = voxel_map_.pop_dirty_chunk();
+    }
+
 }
 
 void Renderer::process_request_buffer() {
@@ -135,9 +183,6 @@ void Renderer::process_request_buffer() {
     request_buffer_staging.resize(request_count);
     request_buffer.read(sizeof(request_count), request_count * sizeof(Request), request_buffer_staging.data());
 
-    upload_chunk_buffer_staging.resize(request_count);
-    upload_voxel_buffer_staging.clear();
-
     for (unsigned i = 0; i < request_count; i++) {
         unsigned index = request_buffer_staging[i].index;
         glm::ivec3 grid_pos = to_pos(index, grid_length);
@@ -145,39 +190,9 @@ void Renderer::process_request_buffer() {
         glm::ivec3 chunk_pos = offset + camera_chunk_pos;
         Chunk& chunk = voxel_map_.get_chunk(chunk_pos);
 
-
-        ChunkUpdateInfo& info = upload_chunk_buffer_staging[i];
         Log::info("Index {} gets chunk ({}, {}, {})", index, chunk_pos.x, chunk_pos.y, chunk_pos.z);
-
-        // TODO: allocate only neccesary
-        info.chunk_index = index;
-        info.lod = 0; // get_lod_level(dist);
-
-        // unsigned dist = static_cast<unsigned>(glm::length2(pos - camera_chunk_pos));
-        info.loaded = 1;
-        info.requested = 0;
-
-        // Divide by 4 because OpenGL uses 32bit uint.
-        info.voxel_base_pointer = upload_voxel_buffer_staging.size() >> 2;
-
-        std::uint64_t mask = chunk.insert(
-            std::back_inserter(upload_voxel_buffer_staging), info.lod
-        );
-        std::memcpy(info.brick_mask, &mask, sizeof(mask));
-
-        unsigned brick_stride = get_brick_stride(info.lod);
-        unsigned brick_count = static_cast<unsigned>(std::popcount(mask));
-        info.base_pointer = voxel_allocator.get_base(index, brick_stride * brick_count);
-
-        // OpenGL uses 32bit integers, so we have to fill it until the boundary
-        upload_voxel_buffer_staging.resize(
-            round_up_to_4(
-                upload_voxel_buffer_staging.size()
-            )
-        );
+        write_chunk_to_staging(chunk, index);
     }
-
-    Log::info("Upload voxel size {}", upload_voxel_buffer_staging.size());
 }
 
 void Renderer::sync_upload_buffer() {
@@ -293,7 +308,7 @@ void Renderer::render(const Camera &camera, bool update) {
     // glMemoryBarrier(GL_ALL_BARRIER_BITS);
 
     process_request_buffer();
-    process_dirty_sectors();
+    process_dirty_chunks();
     sync_upload_buffer();
 
     // Copy voxel to screen

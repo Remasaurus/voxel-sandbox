@@ -32,10 +32,12 @@ public:
 private:
     void blit_framebuffer(const Camera& camera, Framebuffer& framebuffer);
     void process_request_buffer();
-    void process_dirty_sectors();
+    void process_dirty_chunks();
     void sync_upload_buffer();
     void allocate_chunk_grid(unsigned new_render_distance);
     void update_camera(const Camera& camera);
+
+    void write_chunk_to_staging(Chunk& chunk, std::uint32_t chunk_index);
 
     unsigned render_distance = 0;
     unsigned grid_length = 0;
