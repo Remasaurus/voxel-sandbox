@@ -33,7 +33,7 @@ Application::Application() : voxel_map(terrain_generator), renderer(voxel_map) {
     window.on_mouse_click([this](int button, int action, int mods) {
         (void)mods;
 
-        if (action != GLFW_PRESS) {
+        if (show_settings || action != GLFW_PRESS) {
             return;
         }
 

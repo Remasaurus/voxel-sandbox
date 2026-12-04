@@ -26,16 +26,16 @@ bool VoxelContext::try_move(glm::ivec3 direction) {
     glm::ivec3 brick_pos = target_pos >> BrickIndexer::shift;
 
     Chunk& chunk = voxel_map.get_chunk(brick_pos >> ChunkIndexer::shift);
-    unsigned brick_index = BrickIndexer::to_index(brick_pos);
+    unsigned chunk_index = ChunkIndexer::to_index(brick_pos);
 
-    Brick& brick = chunk.at(brick_index);
+    Brick& brick = chunk.at(chunk_index);
     unsigned voxel_index = BrickIndexer::to_index(target_pos);
 
     if (brick.voxels[voxel_index].material == Material::Air) {
         brick.voxels[voxel_index] = voxel;
         brick.updated.set(voxel_index);
         voxel = Voxel{};
-        voxel_map.mark_brick_active(chunk, brick_index, brick_pos);
+        voxel_map.mark_brick_active(chunk, chunk_index, brick_pos);
         return true;
     }
 
@@ -107,7 +107,17 @@ void VoxelSimulator::simulate_powder(VoxelContext& ctx) {
 }
 
 void VoxelSimulator::simulate_liquid(VoxelContext& ctx) {
-    (void)ctx;
+    if (ctx.try_move({ 0, -1,  0})) return;
+    if (ctx.try_move({-1, -1,  0})) return;
+    if (ctx.try_move({ 1, -1,  0})) return;
+    if (ctx.try_move({ 0, -1, -1})) return;
+    if (ctx.try_move({ 0, -1,  1})) return;
+
+    // TODO: randomize
+    if (ctx.try_move({-1,  0,  0})) return;
+    if (ctx.try_move({ 1,  0,  0})) return;
+    if (ctx.try_move({ 0,  0, -1})) return;
+    if (ctx.try_move({ 0,  0,  1})) return;
 }
 
 void VoxelSimulator::simulate_gas(VoxelContext& ctx) {
