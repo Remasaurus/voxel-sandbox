@@ -3,7 +3,7 @@
 #include <cassert>
 
 GpuAllocator::GpuAllocator() {
-    buffer = Buffer(1024 * 128);
+    buffer = Buffer(1024 * 1024 * 64); //64MiB standard size
     buffer.bind_buffer_base(2);
 }
 
