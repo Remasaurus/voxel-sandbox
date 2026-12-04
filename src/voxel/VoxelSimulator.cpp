@@ -22,6 +22,11 @@ VoxelSimulator::VoxelSimulator(VoxelMap& voxel_map_)
 // }
 
 bool VoxelContext::try_move(glm::ivec3 direction) {
+    glm::ivec3 source_brick_pos = pos >> BrickIndexer::shift;
+    Chunk& source_chunk =
+        voxel_map.get_chunk(source_brick_pos >> ChunkIndexer::shift);
+    unsigned source_brick_index = ChunkIndexer::to_index(source_brick_pos);
+
     glm::ivec3 target_pos = pos + direction;
     glm::ivec3 brick_pos = target_pos >> BrickIndexer::shift;
 
@@ -35,14 +40,16 @@ bool VoxelContext::try_move(glm::ivec3 direction) {
         brick.voxels[voxel_index] = voxel;
         brick.updated.set(voxel_index);
         voxel = Voxel{};
+
+        voxel_map.mark_brick_active(
+            source_chunk, source_brick_index, source_brick_pos
+        );
         voxel_map.mark_brick_active(chunk, chunk_index, brick_pos);
         return true;
     }
 
     return false;
-
 }
-
 void VoxelSimulator::mark_active(Chunk& chunk, unsigned brick_index, const glm::ivec3& brick_pos) {
     if (chunk.at(brick_index).active) return;
     chunk.at(brick_index).active = true;
