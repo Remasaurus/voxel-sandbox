@@ -22,8 +22,10 @@
 #include "VoxelSimulator.h"
 
 
-constexpr std::uint32_t to_index(glm::ivec3 pos, int width, int height) {
-    return static_cast<unsigned>(pos.x + pos.y * width + pos.z * width * height);
+constexpr std::uint32_t to_index(glm::ivec3 pos, unsigned width, unsigned height) {
+    return static_cast<unsigned>(pos.x) +
+        static_cast<unsigned>(pos.y) * width +
+        static_cast<unsigned>(pos.z) * width * height;
 }
 
 template <size_t Shift>
