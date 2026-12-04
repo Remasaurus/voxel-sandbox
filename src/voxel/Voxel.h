@@ -84,3 +84,8 @@ constexpr Voxel sand = {
     .material = Material::Sand,
     .ignition = 0,
 };
+constexpr Voxel water = {
+    .logic = VoxelLogic::Liquid, 
+    .material = Material::Water,
+    .ignition = 0,
+};

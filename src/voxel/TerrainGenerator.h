@@ -22,6 +22,6 @@ private:
     void stamp_model(Chunk *chunk, const glm::ivec3 *chunk_pos, const VoxModel *model,const glm::ivec3 *spawn_point) const;
     std::mt19937 place_rng(int x, int z) const;
 
-    static constexpr size_t n_diff_models = 3;
-    std::array<VoxModel, 3> vox_models;
+    static constexpr size_t n_diff_models = 2;
+    std::array<VoxModel, n_diff_models> vox_models;
 };
