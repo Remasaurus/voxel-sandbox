@@ -227,6 +227,7 @@ void Renderer::sync_upload_buffer() {
         upload_shader.use();
         upload_shader.set_uniform("upload_count", unsigned(upload_chunk_buffer_staging.size()));
         glDispatchCompute(std::ceil(upload_chunk_buffer_staging.size() / 64.0), 1, 1);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
         upload_chunk_buffer_staging.clear();
         upload_voxel_buffer_staging.clear();
 
@@ -251,7 +252,7 @@ void Renderer::update_camera(const Camera& camera) {
 
 
     if (current_chunk_pos != camera_chunk_pos) {
-
+        
         glm::ivec3 camera_delta = current_chunk_pos - camera_chunk_pos;
         Log::info("Camera moved {}, {}, {}", camera_delta.x, camera_delta.y, camera_delta.z);
 
@@ -275,7 +276,7 @@ void Renderer::update_camera(const Camera& camera) {
                 static_cast<unsigned>(std::abs(camera_delta[axis]))
             );
         }
-
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
     }
 }
 
@@ -316,7 +317,13 @@ void Renderer::render(const Camera &camera, bool update) {
     raycast_framebuffer.as_texture().bind_image_texture(0, GL_WRITE_ONLY, GL_RGBA32F);
     glDispatchCompute(std::ceil(camera.size.x / 8.0), std::ceil(camera.size.y / 8.0), 1);
 
-    glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_SHADER_STORAGE_BARRIER_BIT);
+    //glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_SHADER_STORAGE_BARRIER_BIT);
+    glMemoryBarrier(
+    GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
+    GL_SHADER_STORAGE_BARRIER_BIT |
+    GL_BUFFER_UPDATE_BARRIER_BIT |
+    GL_TEXTURE_FETCH_BARRIER_BIT
+);
     // glMemoryBarrier(GL_ALL_BARRIER_BITS);
 
     process_request_buffer();

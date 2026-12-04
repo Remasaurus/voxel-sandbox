@@ -35,7 +35,10 @@ bool Brick::is_empty() {
     return true;
 }
 
-Chunk::Chunk() { brick_indices.fill(invalid_index); }
+Chunk::Chunk() {
+    brick_indices.fill(invalid_index);
+    bricks.reserve(num_bricks);
+}
 
 Chunk &VoxelMap::get_chunk(const glm::ivec3 &pos) {
     // TODO: Initialize using some kind of TerrainGenerator
