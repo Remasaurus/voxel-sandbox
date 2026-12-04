@@ -25,6 +25,7 @@ std::uint32_t GpuAllocator::get_base(
     count = (count + 3u) & ~3u;
 
     if (result == index_to_allocation.end()) {
+        // allocate and divide by four for shader address
         return allocate(index, count) / 4u;
     }
 
