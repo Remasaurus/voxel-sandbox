@@ -26,6 +26,9 @@ private:
 
     bool show_settings = false;
 
+    bool left_down = false;
+    bool right_down = false;
+
     Brush brush;
     Camera camera;
     Window window;

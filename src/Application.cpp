@@ -30,24 +30,14 @@ Application::Application() : voxel_map(terrain_generator), renderer(voxel_map) {
         }
     });
 
-    window.on_mouse_click([this](int button, int action, int mods) {
+    window.on_mouse_click([this](int button, int action, int mods) noexcept {
         (void)mods;
 
-        if (show_settings || action != GLFW_PRESS) {
-            return;
-        }
-
-        Voxel vox;
         if (button == GLFW_MOUSE_BUTTON_LEFT) {
-            vox = sand;
+            left_down = (action == GLFW_PRESS);
         } else if (button == GLFW_MOUSE_BUTTON_RIGHT) {
-            vox = dirt;
-        } else {
-            vox = air;
+            right_down = (action == GLFW_PRESS);
         }
-
-        // TODO: ignite
-        brush.fill(voxel_map, camera.position + camera.front * 20.0f, vox);
     });
 
     window.on_resize([&](int width, int height) {
@@ -225,6 +215,13 @@ int Application::run() {
         camera.move(
             window.move_input(), movement_speed / 60.0
         ); // TODO: dynamic deltatime
+
+        // brush logic // TODO: add ignite
+        if (!show_settings && (left_down || right_down)) {
+            Voxel vox = left_down ? sand : water;
+            brush.fill(voxel_map, camera.position + camera.front * 20.0f, vox);
+        }
+
         voxel_map.update();
         updating = std::chrono::high_resolution_clock::now() - before;
 
