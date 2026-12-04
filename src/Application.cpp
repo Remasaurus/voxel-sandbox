@@ -31,6 +31,8 @@ Application::Application() : voxel_map(terrain_generator), renderer(voxel_map) {
     });
 
     window.on_mouse_click([this](int button, int action, int mods) {
+        (void)mods;
+
         if (action != GLFW_PRESS) {
             return;
         }
@@ -40,6 +42,8 @@ Application::Application() : voxel_map(terrain_generator), renderer(voxel_map) {
             vox = sand;
         } else if (button == GLFW_MOUSE_BUTTON_RIGHT) {
             vox = dirt;
+        } else {
+            vox = air;
         }
 
         // TODO: ignite

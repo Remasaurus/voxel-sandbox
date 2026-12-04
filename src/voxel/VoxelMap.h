@@ -20,6 +20,7 @@
 #include "TerrainGenerator.h"
 #include "Voxel.h"
 #include "VoxelSimulator.h"
+#include "../Log.h"
 
 
 constexpr std::uint32_t to_index(glm::ivec3 pos, unsigned width, unsigned height) {
@@ -27,6 +28,13 @@ constexpr std::uint32_t to_index(glm::ivec3 pos, unsigned width, unsigned height
         static_cast<unsigned>(pos.y) * width +
         static_cast<unsigned>(pos.z) * width * height;
 }
+
+constexpr std::uint32_t to_index_cube(glm::ivec3 pos, unsigned length, unsigned length_squared) {
+    return static_cast<unsigned>(pos.x) +
+        static_cast<unsigned>(pos.y) * length +
+        static_cast<unsigned>(pos.z) * length_squared;
+}
+
 
 template <size_t Shift>
 struct BitIndexer {
@@ -45,7 +53,7 @@ struct BitIndexer {
 
     template<typename T>
     static constexpr unsigned to_index(glm::vec<3, T> vec) {
-        return to_index(vec.x, vec.y, vec.z);
+        return BitIndexer::to_index(vec.x, vec.y, vec.z);
     }
 
     static constexpr glm::ivec3 to_pos(unsigned index) {
@@ -225,6 +233,7 @@ public:
                                 };
 
                                 unsigned brick_index = ChunkIndexer::to_index(brick_pos);
+                                Log::info("Loading brick index {}", brick_index);
                                 Brick& brick = chunk.at(brick_index);
 
 
@@ -233,7 +242,9 @@ public:
                                         for (int x = first_voxel.x; x <= last_voxel.x; x++) {
                                             unsigned index = BrickIndexer::to_index(x, y, z);
 
-                                            if (!std::invoke(filter, glm::ivec3(x, y, z), brick.voxels[index])) return;
+                                            Log::info("Testing voxel index {}; pos {} {} {}", index, x, y, z);
+
+                                            if (!std::invoke(filter, glm::ivec3(x, y, z), brick.voxels[index])) continue;
 
                                             std::invoke(visit, glm::ivec3(x, y, z), brick.voxels[index]);
                                             simulator.mark_active(chunk, brick_index, brick_pos);

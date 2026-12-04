@@ -1,4 +1,5 @@
 #include "Brush.h"
+#include "Log.h"
 #include <glm/gtx/norm.hpp>
 
 bool Brush::within_radius(const glm::ivec3 &pos, const glm::ivec3 voxel_pos) {
@@ -7,17 +8,23 @@ bool Brush::within_radius(const glm::ivec3 &pos, const glm::ivec3 voxel_pos) {
 }
 
 void Brush::fill(VoxelMap &map, const glm::ivec3 &pos, Voxel new_voxel) {
+
+    glm::ivec3 min = bounding_box_min(pos);
+    glm::ivec3 max = bounding_box_max(pos);
+
+    Log::info("Bounding box min {}, {}, {}", min.x, min.y, min.z);
+    Log::info("Bounding box max {}, {}, {}", max.x, max.y, max.z);
+
     map.dispatch(
-        bounding_box_min(pos), bounding_box_max(pos),
+        min, max,
         [&](const glm::ivec3 &voxel_pos, Voxel &vox) {
             (void)vox;
-            return within_radius(pos, voxel_pos);
+            return within_radius(pos, voxel_pos) && vox.is_air();
         },
         [&](const glm::ivec3 &voxel_pos, Voxel &vox) {
             (void)voxel_pos;
-            if (vox.is_air()) {
-                vox = new_voxel;
-            }
+            Log::info("Filling voxels");
+            vox = new_voxel;
         }
     );
 }
