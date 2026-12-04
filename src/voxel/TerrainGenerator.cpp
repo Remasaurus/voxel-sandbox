@@ -1,5 +1,6 @@
 #include "TerrainGenerator.h"
 #include "VoxFileParser.h"
+#include "Voxel.h"
 #include "VoxelMap.h"
 #include <glm/ext/vector_int3.hpp>
 #include <random>
@@ -23,61 +24,68 @@
 // check if brick is empty and do no brickref chunk.at
 
 std::mt19937 TerrainGenerator::place_rng(int x, int z) const{
-                                                 //nice
+                              //nice
     auto seed = std::seed_seq{69420u, static_cast<uint32_t>(x),static_cast<uint32_t>(z)};
     return std::mt19937(seed);
 }
 
-// TODO REWRITE THIS STAMP MODEL IS AN AI GENERATED FUNCTION 
-void TerrainGenerator::stamp_model(Chunk &chunk, const glm::ivec3 &chunk_pos, const VoxModel &model,const glm::ivec3 &anchor) const {
-    // Convert this chunk's coordinates into its minimum world-space voxel.
-    const auto vox_per_chunk = BrickIndexer::max_length * ChunkIndexer::max_length;
-    const glm::ivec3 chunk_min = chunk_pos * vox_per_chunk;
+void TerrainGenerator::stamp_model(Chunk *chunk, const glm::ivec3 *chunk_pos, const VoxModel *model,const glm::ivec3 *spawn_point) const {
+    constexpr int n_voxels_brick = BrickIndexer::max_length;
+    constexpr int n_voxels_chunk = ChunkIndexer::max_length * n_voxels_brick;
 
-    // Find the intersection of the model's world bounds and this chunk.
-    // Only voxels in this overlap need to be copied into this chunk.
-    const glm::ivec3 overlap_min = glm::max(chunk_min, anchor);
-    const glm::ivec3 overlap_max = glm::min(
-        chunk_min + glm::ivec3(vox_per_chunk),
-        anchor + model.dimensions
-    );
+    glm::ivec3 min_brick_pos = *chunk_pos << ChunkIndexer::shift;
 
-    const glm::ivec3 model_start = overlap_min - anchor;
-    const glm::ivec3 local_start = overlap_min - chunk_min;
-    const size_t model_slice_size = static_cast<size_t>(model.dimensions.x) *
-        static_cast<size_t>(model.dimensions.y);
+    const glm::ivec3 chunk_min_voxel_pos =  min_brick_pos << BrickIndexer::shift;
+    const glm::ivec3 chunk_max_voxel_pos =  chunk_min_voxel_pos + (n_voxels_chunk - 1);
+    
+    const glm::ivec3 model_min_voxel_pos = *spawn_point;
+    const glm::ivec3 model_max_voxel_pos = *spawn_point + (model->dimensions-1);
 
-    for (int z = 0; z < overlap_max.z - overlap_min.z; ++z) {
-        for (int y = 0; y < overlap_max.y - overlap_min.y; ++y) {
-            size_t model_index = static_cast<size_t>(model_start.x) +
-                static_cast<size_t>(model_start.y + y) * static_cast<size_t>(model.dimensions.x) +
-                static_cast<size_t>(model_start.z + z) * model_slice_size;
+    // intersect of model and chunk
+    const glm::ivec3 overlap_min = glm::max(chunk_min_voxel_pos, model_min_voxel_pos);
+    const glm::ivec3 overlap_max = glm::min(chunk_max_voxel_pos, model_max_voxel_pos);
 
-            for (int x = 0; x < overlap_max.x - overlap_min.x; ++x, ++model_index) {
-                const Voxel& voxel = model.voxels[model_index];
+    // what bricks are overlapped in the chunk
+    const glm::ivec3 first_brick = (overlap_min - chunk_min_voxel_pos) >> BrickIndexer::shift;
+    const glm::ivec3 last_brick = (overlap_max - chunk_min_voxel_pos) >> BrickIndexer::shift;
+    
+    const unsigned model_width = static_cast<unsigned>(model->dimensions.x);
+    const unsigned model_height = static_cast<unsigned>(model->dimensions.y);
+    
 
-                // Air in the model is transparent: it must not erase terrain.
-                if (voxel.material == Material::Air) {
-                    continue;
+    // loop over bricks
+    for (int brck_z = first_brick.z; brck_z <= last_brick.z; brck_z++) {
+        for (int brck_y = first_brick.y; brck_y <= last_brick.y; brck_y++) {
+            for (int brck_x = first_brick.x; brck_x <= last_brick.x; brck_x++) {
+                // for every brick overlapped place the part of the model that overlaps so check what part overlap and edit those voxels
+                const glm::ivec3 cur_brck_pos{brck_x, brck_y, brck_z};
+                const glm::ivec3 brick_min_voxel_pos = chunk_min_voxel_pos + (cur_brck_pos << BrickIndexer::shift);
+                const glm::ivec3 brick_max_voxel_pos = brick_min_voxel_pos + (n_voxels_brick - 1); 
+                const glm::ivec3 first_voxel = glm::max(overlap_min, brick_min_voxel_pos);
+                const glm::ivec3 last_voxel = glm::min(overlap_max, brick_max_voxel_pos);
+
+                Brick* brick = nullptr;
+
+                for (int z = first_voxel.z; z <= last_voxel.z; z++) {
+                    for (int y = first_voxel.y; y <= last_voxel.y; y++) {
+                        size_t model_index = to_index((glm::ivec3{first_voxel.x,y,z} - *spawn_point), model_width, model_height);
+                        for (int x = first_voxel.x; x <= last_voxel.x; x++) {
+                            const Voxel& cur_model_voxel = model->voxels[model_index];
+                            model_index++;
+                            // if model is air we can skip
+                            if(cur_model_voxel.material == Material::Air) continue;
+
+                            // index into brick and place the voxel
+                            if(!brick) {
+                                const auto brick_index = ChunkIndexer::to_index(cur_brck_pos);
+                                brick = &chunk->at(brick_index);
+                            }
+
+                            const glm::ivec3 rel_brick_pos = glm::ivec3{x,y,z} - chunk_min_voxel_pos;
+                            brick->voxels[BrickIndexer::to_index(rel_brick_pos)] = cur_model_voxel;
+                        }
+                    }
                 }
-
-                // Convert the world position to this chunk's local voxel position.
-                const glm::ivec3 local_pos = local_start + glm::ivec3{x, y, z};
-
-                // Find which brick stores this voxel.
-                const auto brick_index = static_cast<std::uint8_t>(
-                    ChunkIndexer::to_index(local_pos >> BrickIndexer::shift));
-
-                // A missing brick has not been initialized with air. Initialize it
-                // before writing only part of its voxels.
-                const bool new_brick = !chunk.exists(brick_index);
-                Brick& brick = chunk.at(brick_index);
-                if (new_brick) {
-                    brick.voxels.fill(air);
-                }
-
-                // Convert the chunk-local position to an index inside that brick.
-                brick.voxels[BrickIndexer::to_index(local_pos)] = voxel;
             }
         }
     }
@@ -109,13 +117,12 @@ void TerrainGenerator::spawn_structures(Chunk *chunk, const glm::ivec3& pos) con
                 z * vox_per_chunk + static_cast<int>(rng() % vox_per_chunk)
             };
 
-            stamp_model(*chunk,pos,model,spawn_point);
+            stamp_model(chunk, &pos, &model, &spawn_point);
         }
     }
 }
 
 TerrainGenerator::TerrainGenerator() {
-    // TODO MAKE PALETTE NOT DOGSHIT
     std::array<Voxel, 256> voxel_palette{};
     voxel_palette.fill(dirt);
     voxel_palette[80] = wood;
