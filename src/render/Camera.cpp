@@ -1,5 +1,6 @@
 #include "Camera.h"
 #include <algorithm>
+#include <glm/geometric.hpp>
 
 glm::mat4 Camera::view() const {
     return glm::lookAt(position, position + front, UP);
@@ -31,9 +32,11 @@ void Camera::update_vectors() {
 }
 
 void Camera::move(const glm::vec3 direction, const float deltatime) {
+    glm::vec3 forward = glm::normalize(glm::vec3(front.x, 0.0f, front.z));
     glm::vec3 move_distance = direction * deltatime;
 
+
     // move in the move direction from the camera's point of view
-    position += move_distance.x * right + move_distance.y * front +
+    position += move_distance.x * right + move_distance.y * forward +
                 move_distance.z * UP;
 }
