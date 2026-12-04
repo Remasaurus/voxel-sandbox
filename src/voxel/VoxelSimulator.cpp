@@ -84,6 +84,11 @@ void VoxelSimulator::update() {
         Brick& brick = chunk.at(brick_index);
         brick.updated.reset();
     }
+    // also reset bricks for next tick
+    for (auto& [chunk, brick_index, pos] : next_active_bricks) {
+        Brick& brick = chunk.at(brick_index);
+        brick.updated.reset();
+    }
 
     active_bricks = std::move(next_active_bricks);
 }
