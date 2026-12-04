@@ -7,51 +7,56 @@ GpuAllocator::GpuAllocator() {
     buffer.bind_buffer_base(2);
 }
 
-std::uint32_t GpuAllocator::get_base(std::uint32_t index, std::uint32_t count) {
-    if (count == 0) {
-        return 0; //unused voxel address, so this is OK
-    }
-
-    // TODO: upgrade count to the next available power of 2
-
+std::uint32_t GpuAllocator::get_base(
+    std::uint32_t index,
+    std::uint32_t count
+) {
     auto result = index_to_allocation.find(index);
-    if (result == index_to_allocation.end()) {
-        return allocate(index, count); // new index
-    }
 
-    Allocation allocation = result->second;
-
-    // reuse existing allocation block if big enough
-    if (count == allocation.size) {
-        return allocation.offset; //same size
-    }
-
-    if (count <= allocation.size) {
-        // free leftover memory
-        // merge with right free list member if possible
-        Allocation released = {allocation.offset + count, allocation.size - count};
-        auto next = free_list.lower_bound(released.offset);
-        if (next != free_list.end() &&
-            released.offset + released.size == next->first) {
-            released.size += next->second;
-            free_list.erase(next);
+    if (count == 0) {
+        if (result != index_to_allocation.end()) {
+            release(result->second);
+            index_to_allocation.erase(result);
         }
-        free_list.emplace(released.offset, released.size);
-
-        return allocation.offset;
+        return 0;
     }
 
-    // need to resize buffer
-    return reallocate(index, count, allocation);
+    // The GPU buffer is byte-addressed, but the shader base is a uint index.
+    count = (count + 3u) & ~3u;
+
+    if (result == index_to_allocation.end()) {
+        return allocate(index, count) / 4u;
+    }
+
+    Allocation& allocation = result->second;
+
+    if (count == allocation.size) {
+        return allocation.offset / 4u;
+    }
+
+    if (count < allocation.size) {
+        Allocation released{
+            allocation.offset + count,
+            allocation.size - count
+        };
+
+        allocation.size = count;
+        release(released);
+        return allocation.offset / 4u;
+    }
+
+    return reallocate(index, count, allocation) / 4u;
 }
 
-std::uint32_t GpuAllocator::allocate(std::uint32_t index, std::uint32_t count) {
-    assert(count <= 512 * 64); // max size: 32KiB
+std::uint32_t GpuAllocator::allocate(
+    std::uint32_t index,
+    std::uint32_t count
+) {
+    assert(count <= 512 * 64);
 
-    // check for big enough free list chunk first
     for (auto it = free_list.begin(); it != free_list.end(); ++it) {
-        const auto offset = it->first;
-        const auto free_size = it->second;
+        const std::uint32_t offset = it->first;
+        const std::uint32_t free_size = it->second;
 
         if (free_size >= count) {
             free_list.erase(it);
@@ -65,13 +70,12 @@ std::uint32_t GpuAllocator::allocate(std::uint32_t index, std::uint32_t count) {
         }
     }
 
-    // divide offset by 4 to count in uints
-    std::uint32_t offset = current_offset >> 2;
+    // Allocator offsets and sizes are both in bytes.
+    const std::uint32_t offset = current_offset;
     index_to_allocation[index] = {offset, count};
     current_offset += count;
 
-    // reallocate buffer to bigger size when needed
-    if (current_offset > buffer.size()) {
+    while (current_offset > buffer.size()) {
         Buffer new_buffer(buffer.size() * 2);
         new_buffer.copy_from(buffer);
         buffer = std::move(new_buffer);
@@ -81,38 +85,38 @@ std::uint32_t GpuAllocator::allocate(std::uint32_t index, std::uint32_t count) {
     return offset;
 }
 
-std::uint32_t GpuAllocator::reallocate(
-    std::uint32_t index, std::uint32_t count, Allocation prev_alloc
-) {
-    // allocate first to prevent extra free_list overhead
-    const std::uint32_t new_offset = allocate(index, count);
+void GpuAllocator::release(Allocation allocation) {
+    if (allocation.size == 0) {
+        return;
+    }
 
-    // copy old alloc memory to new alloc location
-    // JK, we don't do this lol
-    // buffer.copy_range(prev_alloc.offset, new_offset, prev_alloc.size);
+    auto next = free_list.lower_bound(allocation.offset);
 
-    // Insert the old block and merge with adjacent free blocks.
-    Allocation released = prev_alloc;
-    
-    // merge with left if possible
-    auto next = free_list.lower_bound(released.offset);
     if (next != free_list.begin()) {
         auto previous = std::prev(next);
-        if (previous->first + previous->second == released.offset) {
-            released.offset = previous->first;
-            released.size += previous->second;
+        if (previous->first + previous->second == allocation.offset) {
+            allocation.offset = previous->first;
+            allocation.size += previous->second;
             free_list.erase(previous);
         }
     }
 
-    // merge with right if possible
-    next = free_list.lower_bound(released.offset);
+    next = free_list.lower_bound(allocation.offset);
     if (next != free_list.end() &&
-        released.offset + released.size == next->first) {
-        released.size += next->second;
+        allocation.offset + allocation.size == next->first) {
+        allocation.size += next->second;
         free_list.erase(next);
     }
 
-    free_list.emplace(released.offset, released.size);
+    free_list.emplace(allocation.offset, allocation.size);
+}
+
+std::uint32_t GpuAllocator::reallocate(
+    std::uint32_t index,
+    std::uint32_t count,
+    Allocation prev_alloc
+) {
+    const std::uint32_t new_offset = allocate(index, count);
+    release(prev_alloc);
     return new_offset;
 }

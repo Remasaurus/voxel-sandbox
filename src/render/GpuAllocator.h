@@ -16,8 +16,13 @@ public:
     std::uint32_t get_base(std::uint32_t index, std::uint32_t count);
 
 private:
-    std::uint32_t allocate(std::uint32_t index,  std::uint32_t count);
-    std::uint32_t reallocate(std::uint32_t index, std::uint32_t count, Allocation prev_alloc);
+    std::uint32_t allocate(std::uint32_t index, std::uint32_t count);
+    std::uint32_t reallocate(
+        std::uint32_t index,
+        std::uint32_t count,
+        Allocation prev_alloc
+    );
+    void release(Allocation allocation);
 
     std::uint32_t current_offset = 0;
     
