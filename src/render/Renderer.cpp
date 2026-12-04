@@ -161,19 +161,25 @@ void Renderer::process_dirty_chunks() {
     unsigned grid_length_squared = grid_length * grid_length;
 
     while (dirty_chunk.chunk) {
-        glm::ivec3 camera_to_dirty = dirty_chunk.chunk_pos - camera_chunk_pos;
-        if (glm::any(glm::greaterThan(glm::abs(camera_to_dirty), glm::ivec3(static_cast<int>(render_distance))))) {
+        auto current = dirty_chunk;
+        dirty_chunk = voxel_map_.pop_dirty_chunk();
+
+        glm::ivec3 camera_to_dirty =
+            current.chunk_pos - camera_chunk_pos;
+
+        if (glm::any(glm::greaterThan(
+            glm::abs(camera_to_dirty),
+            glm::ivec3(static_cast<int>(render_distance))
+        ))) {
             continue;
         }
 
-        Log::info("Dirty chunk {}, {}, {}", dirty_chunk.chunk_pos.x, dirty_chunk.chunk_pos.y, dirty_chunk.chunk_pos.z);
+        Log::info("Dirty chunk {}, {}, {}", current.chunk_pos.x, current.chunk_pos.y, current.chunk_pos.z);
 
-        glm::ivec3 grid_pos = wrapped_mod(dirty_chunk.chunk_pos, int(grid_length));
-        std::uint32_t chunk_index = to_index(grid_pos, grid_length, grid_length_squared);
+        glm::ivec3 grid_pos = wrapped_mod(current.chunk_pos, int(grid_length));
+        std::uint32_t chunk_index = to_index_cube(grid_pos, grid_length, grid_length_squared);
 
-        write_chunk_to_staging(*dirty_chunk.chunk, chunk_index);
-
-        dirty_chunk = voxel_map_.pop_dirty_chunk();
+        write_chunk_to_staging(*current.chunk, chunk_index);
     }
 }
 
@@ -196,7 +202,7 @@ void Renderer::process_request_buffer() {
         glm::ivec3 chunk_pos = offset + camera_chunk_pos;
         Chunk& chunk = voxel_map_.get_chunk(chunk_pos);
 
-        Log::info("Index {} gets chunk ({}, {}, {})", index, chunk_pos.x, chunk_pos.y, chunk_pos.z);
+        // Log::info("Index {} gets chunk ({}, {}, {})", index, chunk_pos.x, chunk_pos.y, chunk_pos.z);
         write_chunk_to_staging(chunk, index);
     }
 }

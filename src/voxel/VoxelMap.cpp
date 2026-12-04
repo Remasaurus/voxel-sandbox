@@ -4,7 +4,7 @@
 
 
 void VoxelMap::update() {
-    // simulator.update();
+    simulator.update();
 }
 
 VoxelMap::VoxelMap(TerrainGenerator& generator)

@@ -103,7 +103,7 @@ public:
         std::uint64_t stride = 1 << lod;
 
         for (unsigned i = 0; i < num_bricks; i++) {
-            std::uint8_t index = brick_indices[i];
+            std::uint8_t index = brick_indices.at(i);
             if (index == invalid_index) continue;
             if (bricks[index].is_empty()) continue;
 
