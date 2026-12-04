@@ -118,10 +118,16 @@ TerrainGenerator::TerrainGenerator() {
     // TODO MAKE PALETTE NOT DOGSHIT
     std::array<Voxel, 256> voxel_palette{};
     voxel_palette.fill(dirt);
+    voxel_palette[80] = wood;
+    voxel_palette[161] = leaf;
+    voxel_palette[162] = leaf;
+    voxel_palette[163] = leaf;
+
     std::array<std::filesystem::path, 3> file_paths {"vox_files/PineFluffy.vox", "vox_files/T-Rex.vox", "vox_files/Fall_Tree.vox"};
 
     for(size_t i = 0; i< 3; i++) {
         vox_models[i] = *parse_vox_file(file_paths[i], voxel_palette);
+        break;
     }
 }
 

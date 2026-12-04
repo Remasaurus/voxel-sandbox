@@ -59,6 +59,21 @@ struct Voxel {
 
 static_assert(sizeof(Voxel) == 1);
 
+constexpr Voxel air = {
+    .logic = VoxelLogic::Static, 
+    .material = Material::Air,
+    .ignition = 0,
+};
+constexpr Voxel wood = {
+    .logic = VoxelLogic::Static, 
+    .material = Material::Wood,
+    .ignition = 0,
+};
+constexpr Voxel leaf = {
+    .logic = VoxelLogic::Static, 
+    .material = Material::Leaf,
+    .ignition = 0,
+};
 constexpr Voxel dirt = {
     .logic = VoxelLogic::Powder, 
     .material = Material::Dirt,
@@ -67,10 +82,5 @@ constexpr Voxel dirt = {
 constexpr Voxel sand = {
     .logic = VoxelLogic::Powder, 
     .material = Material::Sand,
-    .ignition = 0,
-};
-constexpr Voxel air = {
-    .logic = VoxelLogic::Static, 
-    .material = Material::Air,
     .ignition = 0,
 };

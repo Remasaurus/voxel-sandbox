@@ -1,3 +1,4 @@
+#include <bit>
 #include <cstdlib>
 #include <cstring>
 #include <glad/gl.h>
@@ -7,10 +8,10 @@
 #include "../Log.h"
 
 namespace {
-    // lod = 0: 8x8x8 brick
-    // lod = 1: 4x4x4 brick
-    // lod = 2: 2x2x2 brick
-    // lod = 3: 1x1x1 brick
+    // lod = 0: 8x8x8 brick 512
+    // lod = 1: 4x4x4 brick 64
+    // lod = 2: 2x2x2 brick 8
+    // lod = 3: 1x1x1 brick 1
     std::uint32_t get_lod_level(unsigned distance) {
 
         static std::array<std::uint32_t, 3> lod_max_distances = {
@@ -61,6 +62,9 @@ namespace {
         return offset;
     }
 
+    unsigned get_brick_stride(unsigned lod) {
+        return 512 >> (lod * 3);
+    }
 }
 
 Renderer::Renderer(VoxelMap& voxel_map): voxel_map_(voxel_map) {
@@ -116,7 +120,7 @@ void Renderer::allocate_chunk_grid(unsigned new_render_distance) {
 }
 
 void Renderer::process_dirty_sectors() {
-
+    
 }
 
 void Renderer::process_request_buffer() {
@@ -147,21 +151,23 @@ void Renderer::process_request_buffer() {
 
         // TODO: allocate only neccesary
         info.chunk_index = index;
-        info.base_pointer = voxel_allocator.get_base(index, 512 * 64); 
+        info.lod = 0; // get_lod_level(dist);
 
         // unsigned dist = static_cast<unsigned>(glm::length2(pos - camera_chunk_pos));
         info.loaded = 1;
         info.requested = 0;
-        info.lod = 0; // get_lod_level(dist);
 
         // Divide by 4 because OpenGL uses 32bit uint.
         info.voxel_base_pointer = upload_voxel_buffer_staging.size() >> 2;
-
 
         std::uint64_t mask = chunk.insert(
             std::back_inserter(upload_voxel_buffer_staging), info.lod
         );
         std::memcpy(info.brick_mask, &mask, sizeof(mask));
+
+        unsigned brick_stride = get_brick_stride(info.lod);
+        unsigned brick_count = static_cast<unsigned>(std::popcount(mask));
+        info.base_pointer = voxel_allocator.get_base(index, brick_stride * brick_count);
 
         // OpenGL uses 32bit integers, so we have to fill it until the boundary
         upload_voxel_buffer_staging.resize(

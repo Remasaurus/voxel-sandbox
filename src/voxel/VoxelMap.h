@@ -86,17 +86,25 @@ public:
         assert(lod < 4);
 
         std::uint64_t mask = 0;
-        std::uint64_t stride = 1; // 8 >> lod;
+        std::uint64_t stride = 1 << lod;
+
         for (unsigned i = 0; i < num_bricks; i++) {
             std::uint8_t index = brick_indices[i];
             if (index == invalid_index) continue;
             if (bricks[index].is_empty()) continue;
 
             mask |= 1ULL << i;
-            for (unsigned j = 0; j < Brick::num_voxels; j += stride) {
-                *it++ = bricks[index].voxels[j];
+
+            for (unsigned z = 0; z < BrickIndexer::max_length; z++) {
+                for (unsigned y = 0; y < BrickIndexer::max_length; y++) {
+                    for (unsigned x = 0; x < BrickIndexer::max_length; x++) {
+                        unsigned j = BrickIndexer::to_index(x, y, z);
+                        *it++ = bricks[index].voxels[j];
+                    }
+                }
             }
         }
+
 
         return mask;
     }
