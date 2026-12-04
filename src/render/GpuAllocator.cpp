@@ -22,8 +22,11 @@ std::uint32_t GpuAllocator::get_base(std::uint32_t index, std::uint32_t count) {
     Allocation allocation = result->second;
 
     // reuse existing allocation block if big enough
+    if (count == allocation.size) {
+        return allocation.offset; //same size
+    }
+
     if (count <= allocation.size) {
-        
         // free leftover memory
         // merge with right free list member if possible
         Allocation released = {allocation.offset + count, allocation.size - count};
