@@ -253,8 +253,8 @@ HitResult cast_voxels(Chunk chunk, uint brick_index, vec3 origin, vec3 dir, bvec
         uint voxel = get_voxel(base_pointer, voxel_index);
         if (voxel != 0) {
             result.hit = true;
-            // result.normal = -(vec3(state.mask) * sign(dir));
-            result.normal = vec3(brick_index / 64.0);
+            result.normal = -normalize(vec3(state.mask) * sign(dir));
+            // result.normal = vec3(brick_index / 64.0);
             result.voxel = voxel;
             result.dist = state.t;
             result.pos = state.pos << lod;
@@ -396,6 +396,12 @@ void main() {
 
         vec3 color = material_color[material];
         color += random01(hashable) * vec3(0.1);
+
+        if (result.normal.y == -1) {
+            color *= -0.6;
+        } else if (result.normal.y == 0) {
+            color *= 0.6;
+        }
 
         imageStore(albedo, texelCoord, vec4(vec3(mix(color, background, t)), 1));
 

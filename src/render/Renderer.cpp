@@ -254,7 +254,7 @@ void Renderer::update_camera(const Camera& camera) {
     if (current_chunk_pos != camera_chunk_pos) {
         
         glm::ivec3 camera_delta = current_chunk_pos - camera_chunk_pos;
-        Log::info("Camera moved {}, {}, {}", camera_delta.x, camera_delta.y, camera_delta.z);
+        // Log::info("Camera moved {}, {}, {}", camera_delta.x, camera_delta.y, camera_delta.z);
 
         camera_chunk_pos = current_chunk_pos;
         camera_grid_pos = wrapped_mod(camera_chunk_pos, static_cast<int>(grid_length));
@@ -269,7 +269,7 @@ void Renderer::update_camera(const Camera& camera) {
             unload_shader.set_uniform("axis_dir", camera_delta[axis] < 0 
                     ? -(axis + 1) : (axis + 1));
 
-            Log::info("Unloading {} planes", static_cast<unsigned>(std::abs(camera_delta[axis])));
+            // Log::info("Unloading {} planes", static_cast<unsigned>(std::abs(camera_delta[axis])));
             glDispatchCompute(
                 std::ceil(grid_length / 8.0),
                 std::ceil(grid_length / 8.0),
