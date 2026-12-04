@@ -20,7 +20,6 @@
 #include "TerrainGenerator.h"
 #include "Voxel.h"
 #include "VoxelSimulator.h"
-#include "../Log.h"
 
 
 constexpr std::uint32_t to_index(glm::ivec3 pos, unsigned width, unsigned height) {
@@ -153,7 +152,7 @@ public:
         simulator.mark_active(chunk, brick_index, brick_pos);
         if (!chunk.dirty) {
             chunk.dirty = true;
-            dirty_chunks.emplace_back(&chunk, brick_pos << ChunkIndexer::shift);
+            dirty_chunks.emplace_back(&chunk, brick_pos >> ChunkIndexer::shift);
         }
     }
 
@@ -162,7 +161,7 @@ public:
 
 
     struct DirtyChunk {
-        Chunk* chunk;
+        Chunk* chunk = nullptr;
         glm::ivec3 chunk_pos;
     };
 
@@ -171,6 +170,7 @@ public:
         if (dirty_chunks.empty()) return {};
 
         auto dirty_chunk = dirty_chunks.back();
+        dirty_chunks.pop_back();
 
         dirty_chunk.chunk->dirty = false;
         return dirty_chunk;
@@ -233,7 +233,6 @@ public:
                                 };
 
                                 unsigned brick_index = ChunkIndexer::to_index(brick_pos);
-                                Log::info("Loading brick index {}", brick_index);
                                 Brick& brick = chunk.at(brick_index);
 
 
@@ -242,12 +241,10 @@ public:
                                         for (int x = first_voxel.x; x <= last_voxel.x; x++) {
                                             unsigned index = BrickIndexer::to_index(x, y, z);
 
-                                            Log::info("Testing voxel index {}; pos {} {} {}", index, x, y, z);
-
                                             if (!std::invoke(filter, glm::ivec3(x, y, z), brick.voxels[index])) continue;
 
                                             std::invoke(visit, glm::ivec3(x, y, z), brick.voxels[index]);
-                                            simulator.mark_active(chunk, brick_index, brick_pos);
+                                            mark_brick_active(chunk, brick_index, brick_pos);
                                             // brick.active.set(index);
                                         }
                                     }
