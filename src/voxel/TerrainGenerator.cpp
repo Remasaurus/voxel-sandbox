@@ -29,7 +29,7 @@ std::mt19937 TerrainGenerator::place_rng(int x, int z) const{
     return std::mt19937(seed);
 }
 
-void TerrainGenerator::stamp_model(Chunk *chunk, const glm::ivec3 *chunk_pos, const VoxModel *model,const glm::ivec3 *spawn_point) const {
+void TerrainGenerator::stamp_model(Chunk *chunk, const glm::ivec3 *chunk_pos, const VoxModel *model, const glm::ivec3 *spawn_point) const {
     constexpr int n_voxels_brick = BrickIndexer::max_length;
     constexpr int n_voxels_chunk = ChunkIndexer::max_length * n_voxels_brick;
 
@@ -105,19 +105,22 @@ void TerrainGenerator::spawn_structures(Chunk *chunk, const glm::ivec3& pos) con
     for(int z = pos.z - n_of_chunks_reached_z; z<=pos.z; z++){
         for(int x = pos.x - n_of_chunks_reached_x; x<=pos.x; x++){
             auto rng = place_rng(x, z);
-            auto terrain_rng = place_rng(x, z);
-            const int structure_ground_y = height_distribution(terrain_rng);
+            const int structure_ground_y = rng() % 16;
 
             if(rng() % (32) != 0) {
                 continue;
             }
+
+            size_t model_index = (rng()%100) < 80 ? 0 : 1;
+            const auto& vox_model = vox_models[model_index];
+            if(vox_model.voxels.empty()) continue;
             const glm::ivec3 spawn_point{
                 x * vox_per_chunk + static_cast<int>(rng() % vox_per_chunk),
                 structure_ground_y,
                 z * vox_per_chunk + static_cast<int>(rng() % vox_per_chunk)
             };
 
-            stamp_model(chunk, &pos, &model, &spawn_point);
+            stamp_model(chunk, &pos, &vox_model, &spawn_point);
         }
     }
 }
@@ -129,12 +132,19 @@ TerrainGenerator::TerrainGenerator() {
     voxel_palette[161] = leaf;
     voxel_palette[162] = leaf;
     voxel_palette[163] = leaf;
+    voxel_palette[163] = leaf;
+    voxel_palette[163] = leaf;
+    
+    voxel_palette[251-1] = wood;
+    voxel_palette[242-1] = sand;
+    voxel_palette[234-1] = sand;
+    voxel_palette[250-1] = sand;
 
-    std::array<std::filesystem::path, 3> file_paths {"vox_files/PineFluffy.vox", "vox_files/T-Rex.vox", "vox_files/Fall_Tree.vox"};
+    //std::array<std::filesystem::path, n_diff_models> file_paths {"vox_files/PineFluffy.vox", "vox_files/T-Rex.vox", "vox_files/Fall_Tree.vox"};
+    std::array<std::filesystem::path, n_diff_models> file_paths {"vox_files/PineFluffy.vox", "vox_files/T-Rex.vox"};
 
-    for(size_t i = 0; i< 3; i++) {
+    for(size_t i = 0; i< n_diff_models; i++) {
         vox_models[i] = *parse_vox_file(file_paths[i], voxel_palette);
-        break;
     }
 }
 
@@ -142,8 +152,7 @@ Chunk TerrainGenerator::get_chunk(const glm::ivec3& pos) {
     glm::ivec3 min_brick_pos = pos << ChunkIndexer::shift;
     Chunk chunk;
     auto rng = place_rng(pos.x, pos.z);
-    std::uniform_int_distribution<int> hd(0,16);
-    const int height = hd(rng);
+    const int height = rng() % 16;
     //const int height = 0;
 
     for (int z = 0; z < ChunkIndexer::max_length; z++) {
