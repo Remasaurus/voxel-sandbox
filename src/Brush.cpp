@@ -18,20 +18,24 @@ void Brush::fill(VoxelMap &map, const glm::ivec3 &pos, Voxel new_voxel) {
     map.dispatch(
         min, max,
         [&](const glm::ivec3 &voxel_pos, Voxel &vox) {
-            (void)vox;
             return within_radius(pos, voxel_pos) && vox.is_air();
         },
         [&](const glm::ivec3 &voxel_pos, Voxel &vox) {
             (void)voxel_pos;
-            Log::info("Filling voxels");
             vox = new_voxel;
         }
     );
 }
 
 void Brush::replace(VoxelMap &map, const glm::ivec3 &pos, Voxel new_voxel) {
+    glm::ivec3 min = bounding_box_min(pos);
+    glm::ivec3 max = bounding_box_max(pos);
+
+    Log::info("Bounding box min {}, {}, {}", min.x, min.y, min.z);
+    Log::info("Bounding box max {}, {}, {}", max.x, max.y, max.z);
+
     map.dispatch(
-        bounding_box_min(pos), bounding_box_max(pos),
+        min, max,
         [&](const glm::ivec3 &voxel_pos, Voxel &vox) {
             (void)vox;
             return within_radius(pos, voxel_pos);

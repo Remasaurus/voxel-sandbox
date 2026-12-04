@@ -40,7 +40,7 @@ namespace {
     }
 
     glm::ivec3 wrapped_mod(glm::ivec3 v, int i) {
-        return v = (v % i + i) % i;
+        return (v % i + i) % i;
     }
 
     glm::ivec3 get_wrapped_offset(glm::ivec3 grid_pos, glm::ivec3 camera_grid_pos, int grid_length) {
@@ -150,6 +150,10 @@ void Renderer::write_chunk_to_staging(Chunk &chunk, std::uint32_t chunk_index) {
     );
 
     upload_chunk_buffer_staging.push_back(info);
+
+    if (upload_chunk_buffer_staging.size() >= max_requests_per_frame) {
+        sync_upload_buffer();
+    }
 }
 
 void Renderer::process_dirty_chunks() {
@@ -162,8 +166,10 @@ void Renderer::process_dirty_chunks() {
             continue;
         }
 
-        glm::ivec3 chunk_grid_pos = wrapped_mod(dirty_chunk.chunk_pos, static_cast<int>(grid_length));
-        std::uint32_t chunk_index = to_index_cube(chunk_grid_pos, grid_length, grid_length_squared);
+        Log::info("Dirty chunk {}, {}, {}", dirty_chunk.chunk_pos.x, dirty_chunk.chunk_pos.y, dirty_chunk.chunk_pos.z);
+
+        glm::ivec3 grid_pos = wrapped_mod(dirty_chunk.chunk_pos, int(grid_length));
+        std::uint32_t chunk_index = to_index(grid_pos, grid_length, grid_length_squared);
 
         write_chunk_to_staging(*dirty_chunk.chunk, chunk_index);
 
@@ -308,7 +314,7 @@ void Renderer::render(const Camera &camera, bool update) {
     // glMemoryBarrier(GL_ALL_BARRIER_BITS);
 
     process_request_buffer();
-    // process_dirty_chunks();
+    process_dirty_chunks();
     sync_upload_buffer();
 
     // Copy voxel to screen

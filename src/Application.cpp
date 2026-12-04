@@ -47,7 +47,7 @@ Application::Application() : voxel_map(terrain_generator), renderer(voxel_map) {
         }
 
         // TODO: ignite
-        brush.fill(voxel_map, camera.position + camera.front * 10.0f, vox);
+        brush.replace(voxel_map, camera.position + camera.front * 10.0f, vox);
     });
 
     window.on_resize([&](int width, int height) {
