@@ -38,6 +38,7 @@ private:
     void update_camera(const Camera& camera);
 
     void write_chunk_to_staging(Chunk& chunk, std::uint32_t chunk_index);
+    void write_empty_chunk_to_staging(std::uint32_t chunk_index);
 
     unsigned render_distance = 0;
     unsigned grid_length = 0;

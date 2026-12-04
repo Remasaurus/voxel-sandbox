@@ -8,7 +8,7 @@ struct Chunk {
     uint ptr_load_req_lod;
 };
 
-layout(std430, binding = 1) readonly buffer ChunkGrid {
+layout(std430, binding = 1) buffer ChunkGrid {
     Chunk chunk_grid[];
 };
 
@@ -40,6 +40,7 @@ const uint LOD_MASK = 3;
 const uint REQUEST_BIT = 4;
 const uint LOAD_BIT = 8;
 const uint BASE_POINTER_SHIFT = 4;
+const uint MAX_REQUEST_COUNT = 1024;
 
 const uint VOXEL_MATERIAL_SHIFT = 2; // 2^4 - 1;
 const uint VOXEL_MATERIAL_MASK = 31; // 2^4 - 1;
@@ -138,7 +139,12 @@ void request_chunk(uint chunk_index) {
     if ((before & REQUEST_BIT) != 0) return;
 
     uint request_index = atomicAdd(request_count, 1);
-    request_buffer[request_index] = Request(chunk_index);
+
+    if (request_index < MAX_REQUEST_COUNT) {
+        request_buffer[request_index] = Request(chunk_index);
+    } else {
+        chunk_grid[chunk_index].ptr_load_req_lod &= ~REQUEST_BIT;
+    }
 }
 
 
@@ -323,7 +329,7 @@ HitResult cast_ray(vec3 origin, vec3 dir) {
     uint grid_length_squared = grid_length * grid_length;
 
     // Assumes dir is normalized
-    while (state.t < render_distance - 0.0001) {
+    while (state.t < render_distance - 0.1) {
         uint chunk_index =
             wrapped_mod(state.pos.x, int(grid_length)) +
             wrapped_mod(state.pos.y, int(grid_length)) * grid_length +

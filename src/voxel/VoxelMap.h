@@ -141,7 +141,8 @@ class VoxelMap {
 public:
     VoxelMap(TerrainGenerator& generator);
 
-    // TODO: Modify every at to [] for better performance.
+    Chunk* get_chunk_no_create(const glm::ivec3 &pos);
+
     Chunk &get_chunk(const glm::ivec3 &pos);
     Brick &get_brick(const glm::ivec3 &pos);
     Voxel get(const glm::ivec3 &pos);

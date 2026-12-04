@@ -41,13 +41,22 @@ Chunk::Chunk() {
 }
 
 Chunk &VoxelMap::get_chunk(const glm::ivec3 &pos) {
-    // TODO: Initialize using some kind of TerrainGenerator
     auto result = chunks.find(pos);
     if (result != chunks.end()) {
         return result->second;
     }
     return chunks.insert({pos, terrain_generator.get_chunk(pos)}).first->second;
 }
+
+Chunk *VoxelMap::get_chunk_no_create(const glm::ivec3 &pos) {
+    auto result = chunks.find(pos);
+    if (result != chunks.end()) {
+        return &result->second;
+    }
+    return nullptr;
+}
+
+
 
 
 Brick &VoxelMap::get_brick(const glm::ivec3 &pos) {

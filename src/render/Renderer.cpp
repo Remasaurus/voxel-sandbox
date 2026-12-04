@@ -119,6 +119,25 @@ void Renderer::allocate_chunk_grid(unsigned new_render_distance) {
     Log::info("Chunk grid is {} bytes ({} MiB)", chunk_grid_byte_count, chunk_grid_byte_count / (1024 * 1024));
 }
 
+void Renderer::write_empty_chunk_to_staging(std::uint32_t chunk_index) {
+    ChunkUpdateInfo info;
+
+    info.chunk_index = chunk_index;
+    info.lod = 0;
+    info.loaded = 1;
+    info.requested = 0;
+    info.voxel_base_pointer = 0;
+    info.brick_mask[0] = 0;
+    info.brick_mask[1] = 0;
+    info.base_pointer = 0;
+
+    upload_chunk_buffer_staging.push_back(info);
+
+    if (upload_chunk_buffer_staging.size() >= max_requests_per_frame) {
+        sync_upload_buffer();
+    }
+}
+
 void Renderer::write_chunk_to_staging(Chunk &chunk, std::uint32_t chunk_index) {
 
     ChunkUpdateInfo info;
@@ -140,7 +159,11 @@ void Renderer::write_chunk_to_staging(Chunk &chunk, std::uint32_t chunk_index) {
 
     unsigned brick_stride = get_brick_stride(info.lod);
     unsigned brick_count = static_cast<unsigned>(std::popcount(mask));
-    info.base_pointer = voxel_allocator.get_base(chunk_index, brick_stride * brick_count);
+
+    std::uint32_t base_pointer = voxel_allocator.get_base(chunk_index, brick_stride * brick_count);
+    assert(base_pointer < ((1ULL << 28) - 1));
+
+    info.base_pointer = base_pointer;
 
     // OpenGL uses 32bit integers, so we have to fill it until the boundary
     upload_voxel_buffer_staging.resize(
@@ -201,9 +224,9 @@ void Renderer::process_request_buffer() {
         glm::ivec3 offset = get_wrapped_offset(grid_pos, camera_grid_pos, static_cast<int>(grid_length));
         glm::ivec3 chunk_pos = offset + camera_chunk_pos;
         Chunk& chunk = voxel_map_.get_chunk(chunk_pos);
-
-        // Log::info("Index {} gets chunk ({}, {}, {})", index, chunk_pos.x, chunk_pos.y, chunk_pos.z);
         write_chunk_to_staging(chunk, index);
+
+        Log::info("Index {} gets chunk ({}, {}, {})", index, chunk_pos.x, chunk_pos.y, chunk_pos.z);
     }
 }
 
