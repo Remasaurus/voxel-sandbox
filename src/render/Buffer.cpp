@@ -25,7 +25,7 @@ void* Buffer::map(unsigned offset, unsigned length, unsigned access) {
     return ptr;
 }
 
-void* Buffer::unmap() {
+void Buffer::unmap() {
     assert(buffer);
     glUnmapNamedBuffer(buffer);
 }
