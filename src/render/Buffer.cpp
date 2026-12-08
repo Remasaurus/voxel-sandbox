@@ -16,6 +16,20 @@ Buffer::Buffer(unsigned buffer_size, unsigned usage): buffer_size_(buffer_size) 
     );
 }
 
+void* Buffer::map(unsigned offset, unsigned length, unsigned access) {
+    assert(buffer);
+
+    void* ptr = glMapNamedBufferRange(buffer, offset, length, access);
+    assert(ptr);
+
+    return ptr;
+}
+
+void* Buffer::unmap() {
+    assert(buffer);
+    glUnmapNamedBuffer(buffer);
+}
+
 Buffer::Buffer(Buffer && rhs) {
     buffer = std::exchange(rhs.buffer, 0);
     buffer_size_ = std::exchange(rhs.buffer_size_, 0);

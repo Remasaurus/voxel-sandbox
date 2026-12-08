@@ -32,6 +32,12 @@ public:
 
     unsigned size() { return buffer_size_; }
 
+    void* map(unsigned access) {
+        return map(0, buffer_size_, access);
+    }
+    void* map(unsigned offset, unsigned length, unsigned access);
+    void unmap();
+
 
 private:
     void delete_buffer();
