@@ -30,12 +30,12 @@ private:
     GLuint skyboxTexture = 0;
 
     static constexpr std::array<std::string_view, 6> facesCubemap = {
-        "skybox_images/px.png", // right
-        "skybox_images/nx.png", // left
-        "skybox_images/py.png", // top
-        "skybox_images/ny.png", // bottom
-        "skybox_images/pz.png", // front
-        "skybox_images/nz.png"  // back
+        "night_skybox_images/xpos.png", // right
+        "night_skybox_images/xneg.png", // left
+        "night_skybox_images/ypos.png", // top
+        "night_skybox_images/yneg.png", // bottom
+        "night_skybox_images/zpos.png", // front
+        "night_skybox_images/zneg.png"  // back
     };
 };
 
