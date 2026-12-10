@@ -262,20 +262,23 @@ void ChunkLoader::process_dirty_chunks(UploadRegion& region) {
 
 void ChunkLoader::write_pending_chunks(UploadRegion& region) {
     unsigned grid_length_squared = current_grid_length * current_grid_length;
-    // Chunk chunk = voxel_map_.get_chunk({0, 100, 0});
+    Chunk chunk;
+    for (unsigned i = 0; i < Chunk::num_bricks; i++) {
+        chunk.at(i);
+    }
 
     while (!pending_requests.empty()) {
         std::uint32_t index = pending_requests.back().index;
 
-        glm::ivec3 grid_pos = to_pos(index, current_grid_length);
-        glm::ivec3 offset = get_wrapped_offset(grid_pos, camera_grid_pos, static_cast<int>(current_grid_length));
-
-        glm::ivec3 chunk_pos = camera_chunk_pos + offset;
-
-        Chunk& chunk = voxel_map_.get_chunk(chunk_pos);
-
-        Log::info("Writing chunk ({}, {}, {}) to index {}", chunk_pos.x, chunk_pos.y, chunk_pos.z, index);
-
+        // glm::ivec3 grid_pos = to_pos(index, current_grid_length);
+        // glm::ivec3 offset = get_wrapped_offset(grid_pos, camera_grid_pos, static_cast<int>(current_grid_length));
+        //
+        // glm::ivec3 chunk_pos = camera_chunk_pos + offset;
+        //
+        // Chunk& chunk = voxel_map_.get_chunk(chunk_pos);
+        //
+        // Log::info("Writing chunk ({}, {}, {}) to index {}", chunk_pos.x, chunk_pos.y, chunk_pos.z, index);
+        //
         if (!write_chunk(chunk, index, region)) {
             break;
         }
