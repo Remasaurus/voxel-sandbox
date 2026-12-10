@@ -22,7 +22,7 @@ constexpr glm::ivec3 down = {0, -1, 0};
 
 VoxelSimulator::VoxelSimulator(VoxelMap &voxel_map_) : voxel_map(voxel_map_) {}
 
-bool VoxelContext::is_air_at(const glm::ivec3 &target) const {
+Voxel VoxelContext::voxel_at(const glm::ivec3 &target) const {
     const glm::ivec3 brick_pos = target >> BrickIndexer::shift;
 
     Chunk &chunk = voxel_map.get_chunk(brick_pos >> ChunkIndexer::shift);
@@ -30,7 +30,7 @@ bool VoxelContext::is_air_at(const glm::ivec3 &target) const {
     const unsigned brick_index = ChunkIndexer::to_index(brick_pos);
     const unsigned voxel_index = BrickIndexer::to_index(target);
 
-    return chunk.at(brick_index).voxels[voxel_index].is_air();
+    return chunk.at(brick_index).voxels[voxel_index];
 }
 
 bool VoxelContext::try_move(const glm::ivec3 &direction) {
@@ -50,7 +50,7 @@ bool VoxelContext::try_move(const glm::ivec3 &direction) {
         return false;
 
     target_voxel = voxel;
-    voxel = Voxel{};
+    voxel = air;
 
     // Prevent the destination voxel from being simulated again this tick
     target_brick.updated.set(voxel_index);
@@ -72,6 +72,21 @@ bool VoxelContext::try_move(const glm::ivec3 &direction) {
     return true;
 }
 
+bool VoxelContext::try_move_sideways(const glm::ivec3 &direction) {
+    const glm::ivec3 target_pos = pos + direction;
+
+    // The destination must be empty.
+    if (!voxel_at(target_pos).is_air())
+        return false;
+
+    // Only spread sideways if the destination has something underneath it.
+    Material under_type = voxel_at(target_pos + down).material;
+    if (!(under_type == Material::Air || under_type == Material::Water))
+        return false;
+
+    return try_move(direction);
+}
+
 void VoxelSimulator::mark_active(
     Chunk &chunk, unsigned brick_index, const glm::ivec3 &brick_pos
 ) {
@@ -87,7 +102,6 @@ void VoxelSimulator::mark_active(
 }
 
 void VoxelSimulator::update() {
-    ++tick;
     simulating = true;
 
     // Allow active bricks to be scheduled again during this simulation step
@@ -131,35 +145,26 @@ void VoxelSimulator::update() {
 
 // Direction selection
 
-std::uint32_t VoxelSimulator::direction_offset(
-    const glm::ivec3 &pos, std::uint64_t tick, std::uint32_t count
-) {
-    // A small integer hash avoids a dependency on a random-number generator
-    std::uint32_t hash = static_cast<std::uint32_t>(pos.x) * 0x8da6b343u ^
-                         static_cast<std::uint32_t>(pos.y) * 0xd8163841u ^
-                         static_cast<std::uint32_t>(pos.z) * 0xcb1ab31fu ^
-                         static_cast<std::uint32_t>(tick);
-
-    hash ^= hash >> 16;
-    hash *= 0x7feb352du;
-    hash ^= hash >> 15;
-    hash *= 0x846ca68bu;
-    hash ^= hash >> 16;
-
-    return hash % count;
-}
-
-template <std::size_t N>
+template <size_t N>
 bool VoxelSimulator::try_directions(
     VoxelContext &ctx, const std::array<glm::ivec3, N> &directions
 ) {
-    const std::uint32_t offset =
-        direction_offset(ctx.pos, tick, static_cast<std::uint32_t>(N));
+    for (size_t i = 0; i < N; ++i) {
+        if (ctx.try_move(directions[i]))
+            return true;
+    }
 
-    for (std::size_t i = 0; i < N; ++i) {
-        const std::size_t index = (i + offset) % N;
+    return false;
+}
 
-        if (ctx.try_move(directions[index]))
+bool VoxelSimulator::try_sideways_directions(
+    VoxelContext &ctx, const std::uint32_t offset
+) {
+    // perform search given a starting direction
+    for (std::size_t i = 0; i < horizontal_directions.size(); ++i) {
+        const std::size_t index = (i + offset) % horizontal_directions.size();
+
+        if (ctx.try_move_sideways(horizontal_directions[index]))
             return true;
     }
 
@@ -187,7 +192,16 @@ void VoxelSimulator::simulate(VoxelContext &ctx) {
     }
 }
 
-void VoxelSimulator::simulate_solid(VoxelContext &ctx) { (void)ctx; }
+void VoxelSimulator::simulate_solid(VoxelContext &ctx) {
+    // if (ctx.voxel.material != Material::Wood) {
+    //     return;
+    // }
+
+    // TODO
+    // for all directions check if there is a fire particle
+    // if so, catch on fire
+    // ctx.voxel.material = Material::Lava;
+}
 
 void VoxelSimulator::simulate_powder(VoxelContext &ctx) {
     // Fall downwards, or diagonally downwards if blocked
@@ -196,18 +210,32 @@ void VoxelSimulator::simulate_powder(VoxelContext &ctx) {
 
 void VoxelSimulator::simulate_liquid(VoxelContext &ctx) {
     // First attempt to fall downwards or diagonally
-    if (try_directions(ctx, down_directions))
-        return;
+    std::uint8_t old_data = ctx.voxel.data;
+    for (size_t i = 0; i < down_directions.size(); ++i) {
+        ctx.voxel.data = i; // store direction of falling
+        if (ctx.try_move(down_directions[i])) {
+            return;
+        }
+    }
 
-    // If blocked, spread horizontally across supported positions
-    try_directions(ctx, horizontal_directions);
+    // liquids with momentum get to move sideways
+    if (old_data) {
+        ctx.voxel.data = old_data;
+        try_sideways_directions(ctx, old_data);
+    }
 }
 
 void VoxelSimulator::simulate_gas(VoxelContext &ctx) {
     // rise upwards
-    if (try_directions(ctx, up_directions))
-        return;
+    for (size_t i = 0; i < up_directions.size(); ++i) {
+        if (ctx.try_move(up_directions[i])) {
+            if (i > 0) {
+                ctx.voxel.data = i - 1; // store direction of rising
+            }
+            return;
+        }
+    }
 
-    // spread horizontally if it cannot rise
-    try_directions(ctx, horizontal_directions);
+    // gasses with momentum get to move sideways
+    try_sideways_directions(ctx, ctx.voxel.data);
 }

@@ -103,12 +103,12 @@ uint wrapped_mod(int x, int y) {
 
 uint get_brick_before_count(Chunk chunk, uint brick_index) {
     if (brick_index < 32) {
-        return uint(bitCount(chunk.brick_mask[0] & ((1 << brick_index) - 1)));
+        return bitCount(chunk.brick_mask[0] & uint((1 << brick_index) - 1));
     }
 
     uint mask1_index = brick_index - 32;
-    return uint(bitCount(chunk.brick_mask[0]) +
-           bitCount(chunk.brick_mask[1] & ((1 << mask1_index) - 1)));
+    return bitCount(chunk.brick_mask[0]) +
+           bitCount(chunk.brick_mask[1] & uint((1 << mask1_index) - 1));
 }
 
 uint get_brick_base_pointer(Chunk chunk, uint brick_index, uint lod) {
@@ -124,7 +124,7 @@ uint get_brick_base_pointer(Chunk chunk, uint brick_index, uint lod) {
 
 uint get_voxel(uint base_pointer, uint voxel_index) {
     uint uint_index = voxel_index >> 2;
-    uint byte_index = voxel_index & 3;
+    uint byte_index = voxel_index & 3u;
     uint shift = byte_index << 3; // * 8
                                   //
     return (voxel_buffer[base_pointer + uint_index] >> shift) & UINT8_MASK;

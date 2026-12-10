@@ -1,7 +1,7 @@
 #pragma once
 
-#include <cstdint>
 #include <array>
+#include <cstdint>
 #include <vector>
 
 #include <glm/glm.hpp>
@@ -17,8 +17,9 @@ struct VoxelContext {
     Voxel &voxel;
     glm::ivec3 pos;
 
-    bool is_air_at(const glm::ivec3 &target) const;
+    Voxel voxel_at(const glm::ivec3 &target) const;
     bool try_move(const glm::ivec3 &direction);
+    bool try_move_sideways(const glm::ivec3 &direction);
 };
 
 class VoxelSimulator {
@@ -42,13 +43,9 @@ private:
     bool try_directions(
         VoxelContext &ctx, const std::array<glm::ivec3, N> &directions
     );
-
-    static std::uint32_t direction_offset(
-        const glm::ivec3 &pos, std::uint64_t tick, std::uint32_t count
-    );
+    bool try_sideways_directions(VoxelContext &ctx, const std::uint32_t offset);
 
     bool simulating = false;
-    std::uint64_t tick = 0;
 
     VoxelMap &voxel_map;
 

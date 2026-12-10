@@ -1,8 +1,5 @@
 #pragma once
 
-#include <cstdint>
-#include <glm/ext/vector_uint3_sized.hpp>
-
 struct Color {
     constexpr Color(uint32_t rgba)
         : red(rgba & 0xff), green((rgba << 8) & 0xff),
@@ -54,6 +51,7 @@ struct Voxel {
     uint8_t data : 4;
 
     inline bool is_air() const { return material == Material::Air; }
+    inline bool is_water() const { return material == Material::Water; }
     inline VoxelLogic logic() const {
         return static_cast<VoxelLogic>(static_cast<uint8_t>(material) & 0b11);
     }
