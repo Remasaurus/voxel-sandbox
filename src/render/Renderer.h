@@ -48,13 +48,7 @@ private:
     Shader raycast_shader;
     Framebuffer raycast_framebuffer;
 
-    unsigned int skybox_shader_program;
-
     SkyBox skybox;
-    Shader skybox_shader;
-    unsigned int cubemapTexture;
-
-    // Framebuffer skybox_framebuffer;
 
     VoxelMap& voxel_map_;
 

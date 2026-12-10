@@ -1,28 +1,35 @@
 #pragma once
-#include <filesystem>
-#include <iostream>
-#include <stb_image.h>
-//#include <glm/glm.hpp>
 
-//#include "libs.h"
+#include <array>
+#include <string_view>
+#include <glad/gl.h>
 
-// using
-// https://github.com/VictorGordan/opengl-tutorials/tree/main/YoutubeOpenGL%2019%20-%20Cubemaps%20%26%20Skyboxes 
-// and
-// https://learnopengl.com/Advanced-OpenGL/Cubemaps
+// made using https://github.com/VictorGordan/opengl-tutorials/tree/main/YoutubeOpenGL%2019%20-%20Cubemaps%20%26%20Skyboxes
+// and https://learnopengl.com/Advanced-OpenGL/Cubemaps
 
 class SkyBox {
-    public:
-    void initialize(unsigned int &cubemapTexture);
+public:
+    SkyBox() = default;
+    ~SkyBox();
 
-    private: 
-    void create_buffers();
-    void load_textures();
-    
-    unsigned int skyboxTexture;
+    SkyBox(const SkyBox&) = delete;
+    SkyBox& operator=(const SkyBox&) = delete;
 
-    // All the faces of the cubemap
-    std::string facesCubemap[6] = {
+    // Initialize the cubemap from six image files
+    bool initialize();
+
+    // Bind the cubemap to a texture unit
+    void bind(GLuint textureUnit) const;
+
+    // Get the OpenGL texture handle
+    GLuint get_texture() const { return skyboxTexture; }
+
+private:
+    bool load_textures();
+
+    GLuint skyboxTexture = 0;
+
+    static constexpr std::array<std::string_view, 6> facesCubemap = {
         "skybox_images/px.png", // right
         "skybox_images/nx.png", // left
         "skybox_images/py.png", // top
@@ -31,3 +38,4 @@ class SkyBox {
         "skybox_images/nz.png"  // back
     };
 };
+

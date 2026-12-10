@@ -73,7 +73,7 @@ void TerrainGenerator::stamp_model(Chunk *chunk, const glm::ivec3 *chunk_pos, co
                             const Voxel& cur_model_voxel = model->voxels[model_index];
                             model_index++;
                             // if model is air we can skip
-                            if(cur_model_voxel.material == Material::Air) continue;
+                            if(cur_model_voxel.is_air()) continue;
 
                             // index into brick and place the voxel
                             if(!brick) {
