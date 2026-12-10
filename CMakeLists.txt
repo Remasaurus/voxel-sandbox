@@ -100,7 +100,7 @@ target_sources(
         glad/src/gl.c
 )
 
-target_include_directories(${PROJECT_NAME} PRIVATE glad/include)
+target_include_directories(${PROJECT_NAME} SYSTEM PRIVATE glad/include)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE OpenGL::GL glfw glm imgui stb_image)
 
@@ -141,6 +141,11 @@ else()
     )
 endif()
 
+target_compile_definitions(
+    ${PROJECT_NAME}
+    PRIVATE GLFW_INCLUDE_NONE
+)
+
 #
 # Debug
 #
@@ -163,8 +168,11 @@ add_compile_definitions(
 #
 add_compile_options(
     # Release mode
+    $<$<NOT:$<CONFIG:Debug>>:-O3>
     $<$<NOT:$<CONFIG:Debug>>:-march=native>
     $<$<NOT:$<CONFIG:Debug>>:-mtune=native>
+    $<$<NOT:$<CONFIG:Debug>>:-no-plt>
+    $<$<NOT:$<CONFIG:Debug>>:-fomit-frame-pointer>
 )
 
 include(CheckIPOSupported)
