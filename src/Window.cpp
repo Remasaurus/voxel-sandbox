@@ -1,5 +1,6 @@
 #include <glad/gl.h>
 
+#include "render/Renderer.h"
 #include "Log.h"
 #include "Window.h"
 #include <GLFW/glfw3.h>
@@ -164,6 +165,8 @@ Window::Window() {
             Log::error("Failed to initialize opengl");
         }
     });
+
+    enable_opengl_debug();
 
     Log::info("Raw mouse motion support: {}", !!glfwRawMouseMotionSupported());
 }

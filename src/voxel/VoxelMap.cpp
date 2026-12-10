@@ -2,6 +2,64 @@
 #include <algorithm>
 #include <glm/gtx/norm.hpp>
 
+// lod = 0: 8x8x8 brick 512
+// lod = 1: 4x4x4 brick 64
+// lod = 2: 2x2x2 brick 8
+// lod = 3: 1x1x1 brick 1
+std::uint32_t get_lod_level(unsigned distance) {
+
+    static std::array<std::uint32_t, 3> lod_max_distances = {
+        5,
+        10,
+        20,
+    };
+
+    for (unsigned i = 0; i < lod_max_distances.size(); i++) {
+        if (distance < lod_max_distances[i]) return i;
+    }
+
+    return lod_max_distances.size();
+}
+
+// faster than std::ceil(x / n) * n;
+unsigned int align_up(unsigned x, unsigned align) {
+    unsigned mask = align - 1;
+    return (x + mask) & ~mask;
+}
+
+glm::ivec3 to_pos(unsigned index, unsigned length) {
+    unsigned x = index % length;
+    unsigned y = (index / length) % length;
+    unsigned z = index / (length * length);
+    return {x, y, z};
+}
+
+glm::ivec3 wrapped_mod(glm::ivec3 v, int i) {
+    return (v % i + i) % i;
+}
+
+glm::ivec3 get_wrapped_offset(glm::ivec3 grid_pos, glm::ivec3 camera_grid_pos, int grid_length) {
+    glm::ivec3 offset;
+    int max_offset = grid_length / 2;
+
+    for (int axis = 0; axis < 3; axis++) {
+        int camera_to_pos = grid_pos[axis] - camera_grid_pos[axis];
+        if (camera_to_pos > max_offset) {
+            camera_to_pos -= grid_length;
+
+        } else if (camera_to_pos < -max_offset) {
+            camera_to_pos += grid_length;
+
+        }
+        offset[axis] = camera_to_pos;
+    }
+
+    return offset;
+}
+
+unsigned get_brick_stride(unsigned lod) {
+    return 512 >> (lod * 3);
+}
 
 void VoxelMap::update() {
     simulator.update();

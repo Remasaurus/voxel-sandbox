@@ -29,6 +29,7 @@ public:
 
     void bind(unsigned target);
     void bind_buffer_base(unsigned binding);
+    void bind_buffer_range(unsigned binding, unsigned offset, unsigned size);
 
     unsigned size() { return buffer_size_; }
 

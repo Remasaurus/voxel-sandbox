@@ -91,6 +91,7 @@ target_sources(
         src/render/Texture.cpp
         src/render/SkyBox.cpp
         src/render/Buffer.cpp
+        src/render/ChunkLoader.cpp
 
         src/voxel/VoxelLogic.cpp
         src/voxel/VoxFileParser.cpp

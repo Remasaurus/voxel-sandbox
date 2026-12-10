@@ -83,15 +83,10 @@ void Application::setup_imgui() {
     ImGui_ImplGlfw_InitForOpenGL(window.get(), true);
     ImGui_ImplOpenGL3_Init(nullptr);
 
-    enable_opengl_debug();
-
     IMGUI_CHECKVERSION();
 }
 
-void Application::render_options_menu(
-    duration waiting, duration updating, duration imgui_render_time,
-    duration render_time
-) {
+void Application::render_options_menu() {
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
 
@@ -116,7 +111,7 @@ void Application::render_options_menu(
         }
         // ImGui::SliderScalar("Light Bounces", &renderer.light_bounces, 0u,
         // 5u);
-        unsigned min_render_distance = 20, max_render_distance = 160;
+        unsigned min_render_distance = 2, max_render_distance = 160;
         ImGui::SliderScalar(
             "Render distance", ImGuiDataType_U32, &camera.render_distance,
             &min_render_distance, &max_render_distance
@@ -144,39 +139,24 @@ void Application::render_options_menu(
     float runtime = ImGui::GetTime();
     ImGui::Text("Runtime: %.2fs", runtime);
     ImGui::Text("Frame: %.2fms (%.1f FPS)", 1000.0 / framerate, framerate);
-    ImGui::Text(
-        "Waiting: %.2fms",
-        std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(
-            waiting
-        )
-            .count()
-    );
-    ImGui::Text(
-        "Updating: %.2fms",
-        std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(
-            updating
-        )
-            .count()
-    );
-    ImGui::Text(
-        "ImGUI: %.2fms",
-        std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(
-            imgui_render_time
-        )
-            .count()
-    );
-    ImGui::Text(
-        "Voxel Rendering: %.2fms",
-        std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(
-            render_time
-        )
-            .count()
-    );
+
+    imgui_stat("Waiting", stats.waiting);
+    imgui_stat("Updating", stats.voxel_update);
+    imgui_stat("ImGUI", stats.imgui_render_time);
+    imgui_stat("Voxel Rendering", stats.render_time);
+    imgui_stat("Swap buffers", stats.swap_buffer_time);
 
     ImGui::SeparatorText("Renderer");
-    auto stats = renderer.stats;
-    ImGui::Text("Render: %.2fms (%.2fmrays/s)", 0.f, 0.f);
-    ImGui::Text("Traversal: %.2f iter/ray", 0.f);
+    auto r = renderer.stats;
+    imgui_stat("Raycast dispatch", r.raycast_dispatch);
+    imgui_stat("Screen Blit", r.blit_to_screen);
+
+    ImGui::SeparatorText("Chunk loader");
+    auto cl = r.chunk_loader;
+    imgui_stat("Process request buffers", cl.process_completed);
+    imgui_stat("Fill upload buffer", cl.fill_upload);
+    imgui_stat("Sync upload buffer", cl.sync_upload);
+
     ImGui::End();
 
     ImGui::EndFrame();
@@ -193,50 +173,49 @@ int Application::run() {
         frametime.count() / 1'000'000.0
     );
 
-    // time-keeping variables
-    auto before = std::chrono::high_resolution_clock::now();
-    duration waiting{};
-    duration updating{};
-    duration imgui_render_time{};
-    duration render_time{};
-
     window.set_swap_interval(1);
 
     while (!window.should_close()) {
         // forced frame time delay
         // TODO: dynamic framerate with fixed game physics rate
-        before = std::chrono::high_resolution_clock::now();
+        // before = std::chrono::high_resolution_clock::now();
         // clock.tick(frametime);
-        waiting = std::chrono::high_resolution_clock::now() - before;
-
-        // game update logic
-        before = std::chrono::high_resolution_clock::now();
-        glfwPollEvents();
-        camera.move(
-            window.move_input(), movement_speed / 60.0
-        ); // TODO: dynamic deltatime
-
-        // brush logic // TODO: add ignite
-        if (!show_settings && (left_down || right_down)) {
-            Voxel vox = left_down ? sand : water;
-            brush.fill(voxel_map, camera.position + camera.front * 20.0f, vox);
-        }
-
-        voxel_map.update();
-        updating = std::chrono::high_resolution_clock::now() - before;
+        // waiting = std::chrono::high_resolution_clock::now() - before;
 
         // scene rendering
-        before = std::chrono::high_resolution_clock::now();
-        renderer.render(camera, !show_settings);
-        render_time = std::chrono::high_resolution_clock::now() - before;
+        {
+            Measurement m(stats.render_time);
+            renderer.render(camera, !show_settings);
+        }
 
-        // GUI rendering
-        before = std::chrono::high_resolution_clock::now();
-        render_options_menu(waiting, updating, render_time, imgui_render_time);
-        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-        imgui_render_time = std::chrono::high_resolution_clock::now() - before;
+        {
+            Measurement m(stats.voxel_update);
 
-        window.swap_buffers();
+            glfwPollEvents();
+            camera.move(
+                window.move_input(), movement_speed / 60.0
+            );
+
+            // brush logic
+            // TODO: add ignite
+            if (!show_settings && (left_down || right_down)) {
+                Voxel vox = left_down ? sand : water;
+                brush.fill(voxel_map, camera.position + camera.front * 20.0f, vox);
+            }
+
+            voxel_map.update();
+        }
+
+        {
+            Measurement m(stats.imgui_render_time);
+            render_options_menu();
+            ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        }
+
+        {
+            Measurement m(stats.swap_buffer_time);
+            window.swap_buffers();
+        }
     }
 
     return EXIT_SUCCESS;

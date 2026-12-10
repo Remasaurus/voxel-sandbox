@@ -7,17 +7,23 @@
 #include "voxel/VoxelMap.h"
 #include "voxel/TerrainGenerator.h"
 
-#include <chrono>
+#include "Stats.h"
 
 class Application {
-    using duration = std::chrono::high_resolution_clock::duration;
-
 public:
     Application();
     ~Application();
 
     int run();
     static constexpr int tick_rate = 60;
+
+    struct {
+        Duration waiting;
+        Duration voxel_update;
+        Duration render_time;
+        Duration imgui_render_time;
+        Duration swap_buffer_time;
+    } stats;
 
 private:
     float movement_speed = 30;
@@ -38,8 +44,5 @@ private:
 
     void update_voxels();
     void setup_imgui();
-    void render_options_menu(
-        duration waiting, duration updating,
-        duration imgui_render_time, duration render_time
-    );
+    void render_options_menu();
 };

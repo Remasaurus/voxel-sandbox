@@ -2,7 +2,6 @@
 #include "Log.h"
 #include <GL/gl.h>
 #include <GL/glext.h>
-#include <cstdlib>
 #include <immintrin.h>
 #include <xmmintrin.h>
 
@@ -29,10 +28,12 @@ void log_gl() {
     Log::info(
         "OpenGL max buffer bindings: {}", gl_int(GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS)
     );
+    Log::info("OpenGL SSBO    alignment:  {}", gl_int(GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT));
 }
 } // namespace
 
 int main(void) {
+    glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
     glfwInit();
 
 #ifdef NDEBUG

@@ -25,9 +25,9 @@ private:
     void release(Allocation allocation);
 
     std::uint32_t current_offset = 0;
-    
+
     std::unordered_map<std::uint32_t, Allocation> index_to_allocation;
     std::map<std::uint32_t, std::uint32_t> free_list;
-    
+
     Buffer buffer;
 };

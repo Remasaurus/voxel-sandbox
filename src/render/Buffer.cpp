@@ -20,7 +20,7 @@ void* Buffer::map(unsigned offset, unsigned length, unsigned access) {
     assert(buffer);
 
     void* ptr = glMapNamedBufferRange(buffer, offset, length, access);
-    assert(ptr);
+    // assert(ptr);
 
     return ptr;
 }
@@ -83,6 +83,12 @@ void Buffer::bind_buffer_base(unsigned binding) {
     assert(buffer);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, binding, buffer);
 }
+void Buffer::bind_buffer_range(unsigned binding, unsigned offset, unsigned size) {
+    assert(buffer);
+    assert(offset + size <= buffer_size_);
+    glBindBufferRange(GL_SHADER_STORAGE_BUFFER, binding, buffer, offset, size);
+}
+
 
 Buffer::~Buffer() {
     delete_buffer();

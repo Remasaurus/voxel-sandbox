@@ -117,11 +117,19 @@ void debug_message_callback(
         severity_str = "Unknown";
     }
 
-    Log::error(
-        "[OpenGL error] ({}): {}\n"
-        "Source: {}; Type: {}; Severity: {}",
-        id, message, source_str, type_str, severity_str
-    );
+    if (severity == GL_DEBUG_SEVERITY_HIGH || severity == GL_DEBUG_SEVERITY_MEDIUM) {
+        Log::error(
+            "[OpenGL error] ({}): {}\n"
+            "Source: {}; Type: {}; Severity: {}",
+            id, message, source_str, type_str, severity_str
+        );
+    } else {
+        Log::info(
+            "[OpenGL info] ({}): {}\n"
+            "Source: {}; Type: {}; Severity: {}",
+            id, message, source_str, type_str, severity_str
+        );
+    }
 }
 } // namespace
 

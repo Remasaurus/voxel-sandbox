@@ -34,6 +34,12 @@ constexpr std::uint32_t to_index_cube(glm::ivec3 pos, unsigned length, unsigned 
         static_cast<unsigned>(pos.z) * length_squared;
 }
 
+unsigned get_brick_stride(unsigned lod);
+glm::ivec3 get_wrapped_offset(glm::ivec3 grid_pos, glm::ivec3 camera_grid_pos, int grid_length);
+glm::ivec3 to_pos(unsigned index, unsigned length);
+std::uint32_t get_lod_level(unsigned distance);
+unsigned int align_up(unsigned x, unsigned align);
+glm::ivec3 wrapped_mod(glm::ivec3 v, int i);
 
 template <size_t Shift>
 struct BitIndexer {
@@ -76,6 +82,10 @@ static_assert(BrickIndexer::to_index(8, 0, 0) == 0);
 static_assert(BrickIndexer::to_index(9, 0, 0) == 1);
 
 
+constexpr glm::ivec3 voxel_to_chunk_pos(glm::vec3 voxel_pos) {
+    return glm::ivec3(glm::floor(voxel_pos)) >> (ChunkIndexer::shift + BrickIndexer::shift);
+}
+
 // Brick is a 8x8x8 set of voxels
 class Brick {
 public:
@@ -96,31 +106,39 @@ public:
     Brick &at(std::uint8_t index);
     bool exists(std::uint8_t index);
 
-    std::uint64_t insert(std::output_iterator<Voxel> auto it, unsigned lod) {
-        assert(lod < 4);
-
+    std::uint64_t get_mask() {
         std::uint64_t mask = 0;
-        std::uint64_t stride = 1 << lod;
-
         for (unsigned i = 0; i < num_bricks; i++) {
             std::uint8_t index = brick_indices.at(i);
             if (index == invalid_index) continue;
             if (bricks[index].is_empty()) continue;
 
             mask |= 1ULL << i;
+        }
 
-            for (unsigned z = 0; z < BrickIndexer::max_length; z++) {
-                for (unsigned y = 0; y < BrickIndexer::max_length; y++) {
-                    for (unsigned x = 0; x < BrickIndexer::max_length; x++) {
+        return mask;
+    }
+
+    void insert(std::output_iterator<Voxel> auto it, unsigned lod, std::uint64_t mask) {
+        assert(lod < 4);
+
+        unsigned stride = 1 << lod;
+
+        for (unsigned i = 0; i < num_bricks; i++) {
+            if ((mask & (1ULL << i)) == 0) continue;
+
+            Brick& brick = at(i);
+
+            for (unsigned z = 0; z < BrickIndexer::max_length; z += stride) {
+                for (unsigned y = 0; y < BrickIndexer::max_length; y += stride) {
+                    for (unsigned x = 0; x < BrickIndexer::max_length; x += stride) {
                         unsigned j = BrickIndexer::to_index(x, y, z);
-                        *it++ = bricks[index].voxels[j];
+                        *it++ = brick.voxels[j];
                     }
                 }
             }
         }
 
-
-        return mask;
     }
 
     bool dirty = false;

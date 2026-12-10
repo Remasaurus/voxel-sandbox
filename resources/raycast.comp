@@ -32,6 +32,7 @@ uniform uint render_distance;
 uniform uint grid_length;
 uniform int heatmap;
 uniform samplerCube skybox;
+uniform int request_buffer_binded;
 
 const uint LOD_MASK = 3;
 const uint REQUEST_BIT = 4;
@@ -97,7 +98,7 @@ int ambient_occlusion_corner(bool side1, bool side2, bool corner) {
 }
 
 uint wrapped_mod(int x, int y) {
-    return x - y * int(floor(float(x) / float(y)));
+    return x - y * int(floor(x / float(y)));
 }
 
 uint get_brick_before_count(Chunk chunk, uint brick_index) {
@@ -139,11 +140,14 @@ bool is_brick_solid(Chunk chunk, uint brick_index) {
 }
 
 void request_chunk(uint chunk_index) {
+    if (request_buffer_binded == 0) return;
+
     if ((chunk_grid[chunk_index].ptr_load_req_lod & REQUEST_BIT) != 0)
         return;
 
     uint before =
         atomicOr(chunk_grid[chunk_index].ptr_load_req_lod, REQUEST_BIT);
+
     if ((before & REQUEST_BIT) != 0)
         return;
 
@@ -211,7 +215,7 @@ void dda_step(inout DdaState state) {
     state.mask = lessThanEqual(
         state.next_t.xyz, min(state.next_t.yzx, state.next_t.zxy)
     );
-    state.t = dot(vec3(state.mask), state.next_t);
+    state.t = min(state.next_t.x, min(state.next_t.y, state.next_t.z));
     state.next_t += vec3(state.mask) * state.delta_t;
     state.pos += ivec3(state.mask) * state.unit_step;
 
@@ -346,6 +350,7 @@ HitResult cast_ray(vec3 origin, vec3 dir) {
         if ((chunk.ptr_load_req_lod & LOAD_BIT) == 0) {
             request_chunk(chunk_index);
 
+            // Otherwise the screen will flash when you walk backwards.
             if (state.t != 0) {
                 break;
             }
@@ -391,6 +396,13 @@ void main() {
         return;
     }
 
+    // uint x = wrapped_mod(texelCoord.x, grid_length);
+    // uint y = wrapped_mod(texelCoord.y, grid_length);
+    // float m = float(grid_length + grid_length);
+    // imageStore(albedo, texelCoord, vec4((x + y)/ m, 0, 0, 1));
+    // imageStore(albedo, texelCoord, vec4(texelCoord / 1920.0, 0, 1));
+    // return;
+
     vec3 dir = ray_direction(texelCoord, dims);
     HitResult result = cast_ray(camera_pos, dir);
 
@@ -414,9 +426,10 @@ void main() {
             color *= 0.6;
         }
 
-        imageStore(
-            albedo, texelCoord, vec4(vec3(mix(color, background, t)), 1)
-        );
+        color = mix(color, background, t);
+        // color *= (result.normal + 0.5) * 0.5;
+
+        imageStore(albedo, texelCoord, vec4(vec3(color), 1));
 
     } else {
         imageStore(albedo, texelCoord, vec4(background, 1));
