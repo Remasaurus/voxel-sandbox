@@ -118,13 +118,15 @@ void TerrainGenerator::spawn_structures(Chunk *chunk, const glm::ivec3& pos) con
             size_t model_index = (rng()%100) < 80 ? 0 : 1;
             const auto& vox_model = vox_models[model_index];
             const auto model_middle = vox_model.dimensions / 2;
-            const int structure_ground_y = height_at(x + model_middle.x, z + model_middle.z);
+            const int world_x = x * vox_per_chunk + static_cast<int>(rng() % vox_per_chunk);
+            const int world_z = z * vox_per_chunk + static_cast<int>(rng() % vox_per_chunk);
+            const int structure_ground_y = height_at(world_x + model_middle.x, world_z + model_middle.z);
 
             if(vox_model.voxels.empty()) continue;
             const glm::ivec3 spawn_point{
-                x * vox_per_chunk + static_cast<int>(rng() % vox_per_chunk),
+                world_x,
                 structure_ground_y,
-                z * vox_per_chunk + static_cast<int>(rng() % vox_per_chunk)
+                world_z
             };
 
             stamp_model(chunk, &pos, &vox_model, &spawn_point);
@@ -185,9 +187,9 @@ Chunk TerrainGenerator::get_chunk(const glm::ivec3& pos) {
 }
 
 int TerrainGenerator::convert_noise_to_height(float value) const {
-    constexpr float max_height = 10.f;
+    constexpr float max_height = 26.f;
     constexpr float min_height = 0.f;
-    return static_cast<int>(min_height + (value+1.f) * max_height);
+    return static_cast<int>(min_height + (value) * max_height);
 }
 
 std::vector<TerrainGenerator::HeightRange> TerrainGenerator::get_height_range_brick(const std::vector<float>& height_map) {
@@ -245,7 +247,26 @@ void TerrainGenerator::fill_brick(
     }
 }
 
-auto generator = FastNoise::New<FastNoise::Simplex>();
+static FastNoise::SmartNode<> make_height_noise() {
+    auto simplex = FastNoise::New<FastNoise::Simplex>();
+
+    auto fbm = FastNoise::New<FastNoise::FractalFBm>();
+    fbm->SetSource(simplex);
+    fbm->SetOctaveCount(5);     // layers of detail
+    fbm->SetGain(0.5f);         // each octave contributes half as much
+    fbm->SetLacunarity(2.0f);   // each octave is twice the frequency
+
+    auto scaled = FastNoise::New<FastNoise::DomainScale>();
+    scaled->SetSource(fbm);
+    scaled->SetScaling(0.125f);    // ~100 voxel wide features
+
+    return scaled;
+}
+
+static const auto generator = make_height_noise();
+
+// only using simplex is way faster tho
+//auto generator = FastNoise::New<FastNoise::Simplex>();
 std::vector<float> TerrainGenerator::generate_height_map(int chunk_pos_x, int chunk_pos_z) const {
     float x_offset = chunk_pos_x * n_voxels_chunk;
     float y_offset = chunk_pos_z * n_voxels_chunk;
