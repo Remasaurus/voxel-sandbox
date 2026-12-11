@@ -37,6 +37,7 @@ bool Fence::finished() {
 
 ChunkLoader::ChunkLoader(VoxelMap& voxel_map): voxel_map_(voxel_map) {
     upload_shader = create_compute_shader("resources/upload.comp");
+    unload_shader = create_compute_shader("resources/unload.comp");
 
     std::uint32_t persistent_flags = GL_MAP_COHERENT_BIT | GL_MAP_PERSISTENT_BIT;
 
@@ -98,7 +99,6 @@ ChunkLoader::ChunkLoader(VoxelMap& voxel_map): voxel_map_(voxel_map) {
     );
     assert(voxel_start != nullptr);
 
-
     for (unsigned i = 0; i < buffer_regions; i++) {
         upload_regions[i] = UploadRegion{
             .chunk_info_begin = chunk_start + max_requests_per_frame * i,
@@ -111,19 +111,60 @@ ChunkLoader::ChunkLoader(VoxelMap& voxel_map): voxel_map_(voxel_map) {
             .uploading_fence = Fence{
                 .sync = nullptr
             },
-            .ready_for_writing = true 
+            .ready_for_writing = true,
+            .grid_length = 0,
+            .camera_pos = {}
         };
     }
 
     pending_requests.reserve(max_requests_per_frame * buffer_regions);
 }
 
+void ChunkLoader::unload() {
+    glm::ivec3 camera_delta = camera_chunk_pos - previous_camera_chunk_pos;
+    if (camera_delta == glm::ivec3(0)) return;
+
+    // Log::info("Camera moved {}, {}, {}", camera_delta.x, camera_delta.y,
+        // camera_delta.z);
+
+    unload_shader.use();
+    unload_shader.set_uniform("camera_grid_pos", camera_grid_pos);
+    unload_shader.set_uniform("grid_length", current_grid_length);
+
+    for (int axis = 0; axis < 3; axis++) {
+        if (camera_delta[axis] == 0)
+            continue;
+
+        unload_shader.set_uniform(
+            "axis_dir", camera_delta[axis] < 0 ? -(axis + 1) : (axis + 1)
+        );
+
+        // Log::info("Unloading {} planes",
+        // static_cast<unsigned>(std::abs(camera_delta[axis])));
+        glDispatchCompute(
+            std::ceil(current_grid_length / 8.0),
+            std::ceil(current_grid_length / 8.0),
+            static_cast<unsigned>(std::abs(camera_delta[axis]))
+        );
+    }
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+}
+
 
 void ChunkLoader::load_chunks(const Camera& camera) {
-    current_grid_length = 2 * camera.render_distance + 1;
-    camera_chunk_pos = voxel_to_chunk_pos(camera.position);
     current_render_distance = camera.render_distance;
+    current_grid_length = 2 * camera.render_distance + 1;
+
+    if (first_frame) {
+        camera_chunk_pos = voxel_to_chunk_pos(camera.position);
+        first_frame = false;
+    }
+
+    previous_camera_chunk_pos = camera_chunk_pos;
+    camera_chunk_pos = voxel_to_chunk_pos(camera.position);
+
     camera_grid_pos = wrapped_mod(camera_chunk_pos, static_cast<int>(current_grid_length));
+
 
     {
         Measurement m(stats.process_completed);
@@ -137,6 +178,8 @@ void ChunkLoader::load_chunks(const Camera& camera) {
         Measurement m(stats.sync_upload);
         sync_upload_buffers();
     }
+
+    unload();
 }
 
 bool ChunkLoader::bind_request_buffer() {
@@ -212,6 +255,8 @@ void ChunkLoader::fill_upload_buffers() {
 
         region.chunk_info_end = region.chunk_info_begin;
         region.voxel_end = region.voxel_begin;
+        region.camera_pos = camera_chunk_pos;
+        region.grid_length = current_grid_length;
 
         // Dirty chunks have priority
         process_dirty_chunks(region);
@@ -272,11 +317,11 @@ void ChunkLoader::write_pending_chunks(UploadRegion& region) {
 
         glm::ivec3 grid_pos = to_pos(index, current_grid_length);
         glm::ivec3 offset = get_wrapped_offset(grid_pos, camera_grid_pos, static_cast<int>(current_grid_length));
-        
+
         glm::ivec3 chunk_pos = camera_chunk_pos + offset;
-        
+
         Chunk& chunk = voxel_map_.get_chunk(chunk_pos);
-        
+
         // Log::info("Writing chunk ({}, {}, {}) to index {}", chunk_pos.x, chunk_pos.y, chunk_pos.z, index);
         //
         if (!write_chunk(chunk, index, region)) {
@@ -344,10 +389,16 @@ void ChunkLoader::sync_upload_buffers() {
         if (region.ready_for_writing ||
             !region.writing_fence.finished()) continue;
 
+        if (region.grid_length != current_grid_length) {
+
+            region.ready_for_writing = true;
+            continue;
+        }
+
         std::uint32_t chunk_count = region.chunk_info_end - region.chunk_info_begin;
         std::uint32_t voxel_count = region.voxel_end - region.voxel_begin;
 
-        Log::info("Region {} has finished writing: Updating {} chunks and {} voxels", i, chunk_count, voxel_count);
+        // Log::info("Region {} has finished writing: Updating {} chunks and {} voxels", i, chunk_count, voxel_count);
 
         if (chunk_count == 0) continue;
 

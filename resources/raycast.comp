@@ -328,6 +328,7 @@ HitResult cast_bricks(Chunk chunk, vec3 origin, vec3 dir, bvec3 mask) {
     return result;
 }
 
+
 HitResult cast_ray(vec3 origin, vec3 dir) {
     HitResult result;
     result.steps = 0;
@@ -339,7 +340,13 @@ HitResult cast_ray(vec3 origin, vec3 dir) {
     uint grid_length_squared = grid_length * grid_length;
 
     // Assumes dir is normalized
-    while (state.t < render_distance - 0.1) {
+    while (true) {
+        ivec3 chunk_origin = state.pos << CHUNK_VOXEL_BITS;
+        vec3 chunk_to_origin = origin - chunk_origin;
+        if (length(origin - chunk_origin) >= render_distance) {
+            break;
+        }
+
         uint chunk_index =
             wrapped_mod(state.pos.x, int(grid_length)) +
             wrapped_mod(state.pos.y, int(grid_length)) * grid_length +
@@ -357,8 +364,8 @@ HitResult cast_ray(vec3 origin, vec3 dir) {
         }
 
         if ((chunk.brick_mask[0] | chunk.brick_mask[1]) != 0) {
-            ivec3 chunk_origin = state.pos << CHUNK_VOXEL_BITS;
-            vec3 relative_hit_pos = origin + dir * state.t - chunk_origin;
+            // vec3 relative_hit_pos = (origin + dir * state.t) - chunk_origin;
+            vec3 relative_hit_pos = chunk_to_origin + dir * state.t;
 
             HitResult brick_result =
                 cast_bricks(chunk, relative_hit_pos, dir, state.mask);

@@ -44,10 +44,16 @@ private:
     unsigned current_grid_length;
     glm::ivec3 camera_grid_pos;
     glm::ivec3 camera_chunk_pos;
+    glm::ivec3 previous_camera_chunk_pos;
+
+    bool first_frame = true;
+
+    glm::ivec3 waiting_for;
 
     void process_completed_requests();
     void fill_upload_buffers();
     void sync_upload_buffers();
+    void unload();
 
     unsigned request_buffer_stride;
 
@@ -58,6 +64,7 @@ private:
     GpuAllocator voxel_allocator;
 
     Shader upload_shader;
+    Shader unload_shader;
 
     unsigned current_buffer_region = 0;
 
@@ -115,6 +122,8 @@ private:
         Fence uploading_fence;
 
         bool ready_for_writing;
+        std::uint32_t grid_length;
+        glm::ivec3 camera_pos;
     };
 
     std::array<UploadRegion, buffer_regions> upload_regions;

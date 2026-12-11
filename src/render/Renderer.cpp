@@ -1,4 +1,3 @@
-#include <bit>
 #include <cstdlib>
 #include <glad/gl.h>
 
@@ -17,7 +16,6 @@ Renderer::Renderer(VoxelMap& voxel_map)
         create_pixel_shader("resources/blit.vert", "resources/blit.frag");
 
     raycast_shader = create_compute_shader("resources/raycast.comp");
-    unload_shader = create_compute_shader("resources/unload.comp");
 
     // Initialize skybox
     Log::info("Initializing skybox");
@@ -89,31 +87,31 @@ void Renderer::update_camera(const Camera &camera) {
         // Log::info("Camera moved {}, {}, {}", camera_delta.x, camera_delta.y,
         // camera_delta.z);
 
-        camera_chunk_pos = current_chunk_pos;
-        camera_grid_pos =
-            wrapped_mod(camera_chunk_pos, static_cast<int>(grid_length));
-
-        unload_shader.use();
-        unload_shader.set_uniform("camera_grid_pos", camera_grid_pos);
-        unload_shader.set_uniform("grid_length", grid_length);
-
-        for (int axis = 0; axis < 3; axis++) {
-            if (camera_delta[axis] == 0)
-                continue;
-
-            unload_shader.set_uniform(
-                "axis_dir", camera_delta[axis] < 0 ? -(axis + 1) : (axis + 1)
-            );
-
-            // Log::info("Unloading {} planes",
-            // static_cast<unsigned>(std::abs(camera_delta[axis])));
-            glDispatchCompute(
-                std::ceil(grid_length / 8.0), std::ceil(grid_length / 8.0),
-                static_cast<unsigned>(std::abs(camera_delta[axis]))
-            );
-        }
-
-        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        // camera_chunk_pos = current_chunk_pos;
+        // camera_grid_pos =
+        //     wrapped_mod(camera_chunk_pos, static_cast<int>(grid_length));
+        //
+        // unload_shader.use();
+        // unload_shader.set_uniform("camera_grid_pos", camera_grid_pos);
+        // unload_shader.set_uniform("grid_length", grid_length);
+        //
+        // for (int axis = 0; axis < 3; axis++) {
+        //     if (camera_delta[axis] == 0)
+        //         continue;
+        //
+        //     unload_shader.set_uniform(
+        //         "axis_dir", camera_delta[axis] < 0 ? -(axis + 1) : (axis + 1)
+        //     );
+        //
+        //     // Log::info("Unloading {} planes",
+        //     // static_cast<unsigned>(std::abs(camera_delta[axis])));
+        //     glDispatchCompute(
+        //         std::ceil(grid_length / 8.0), std::ceil(grid_length / 8.0),
+        //         static_cast<unsigned>(std::abs(camera_delta[axis]))
+        //     );
+        // }
+        //
+        // glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
     }
 }
 

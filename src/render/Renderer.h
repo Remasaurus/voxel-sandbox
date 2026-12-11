@@ -49,7 +49,6 @@ private:
 
     VoxelMap& voxel_map_;
 
-    Shader unload_shader;
     Shader blit_shader;
     unsigned empty_vao;
 

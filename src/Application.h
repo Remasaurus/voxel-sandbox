@@ -15,7 +15,6 @@ public:
     ~Application();
 
     int run();
-    static constexpr int tick_rate = 60;
 
     struct {
         Duration waiting;
@@ -26,9 +25,13 @@ public:
     } stats;
 
 private:
-    float movement_speed = 30;
+    float movement_speed = 60;
     float rotation_speed = 0.5;
     float pixels_per_ray = 1;
+
+
+    int tick_rate = 60;
+    Duration tick_time_between;
 
     bool show_settings = false;
 
@@ -36,6 +39,8 @@ private:
     bool left_down = false;
     bool right_down = false;
     bool middle_down = false;
+
+    Duration elapsed_since_tick{0};
 
     Brush brush;
     Camera camera;

@@ -1,9 +1,11 @@
 #include "Application.h"
 #include "Clock.h"
 #include "Log.h"
+#include "voxel/VoxelMap.h"
 #include <chrono>
 
 #include <GLFW/glfw3.h>
+#include <cmath>
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
@@ -102,7 +104,7 @@ void Application::render_options_menu() {
         ImGui::Begin("Settings", nullptr, ImGuiWindowFlags_NoDecoration);
 
         ImGui::SeparatorText("General");
-        ImGui::SliderFloat("Movement speed", &movement_speed, 0, 100);
+        ImGui::SliderFloat("Movement speed", &movement_speed, 0, 200);
         ImGui::SliderFloat("Rotation speed", &rotation_speed, 0, 1);
         ImGui::SliderFloat("FOV", &camera.fov, 10, 120);
         if (ImGui::SliderFloat("Pixels per ray", &pixels_per_ray, 1, 4)) {
@@ -118,6 +120,18 @@ void Application::render_options_menu() {
             "Render distance", ImGuiDataType_U32, &camera.render_distance,
             &min_render_distance, &max_render_distance
         );
+
+        if (ImGui::SliderInt("Tick rate", &tick_rate, 0, 100)) {
+
+            if (tick_rate == 0) {
+                tick_time_between = std::chrono::nanoseconds(std::chrono::nanoseconds::max());
+            } else {
+                tick_time_between = std::chrono::nanoseconds(1s) / tick_rate;
+            }
+
+            elapsed_since_tick = std::chrono::nanoseconds(0);
+
+        }
 
         ImGui::Checkbox("Heatmap", &renderer.heatmap);
 
@@ -141,8 +155,9 @@ void Application::render_options_menu() {
     float runtime = ImGui::GetTime();
     ImGui::Text("Runtime: %.2fs", runtime);
     ImGui::Text("Frame: %.2fms (%.1f FPS)", 1000.0 / framerate, framerate);
+    glm::ivec3 chunk_pos = voxel_to_chunk_pos(camera.position);
+    ImGui::Text("Position: (%i, %i, %i)", chunk_pos.x, chunk_pos.y, chunk_pos.z);
 
-    imgui_stat("Waiting", stats.waiting);
     imgui_stat("Updating", stats.voxel_update);
     imgui_stat("ImGUI", stats.imgui_render_time);
     imgui_stat("Voxel Rendering", stats.render_time);
@@ -168,21 +183,13 @@ void Application::render_options_menu() {
 int Application::run() {
 
     Clock clock;
-    auto frametime = std::chrono::nanoseconds(1s) / tick_rate;
 
-    Log::info(
-        "Target tick rate {} ({} ms)", tick_rate,
-        frametime.count() / 1'000'000.0
-    );
+    window.set_swap_interval(0);
 
-    window.set_swap_interval(1);
+    tick_time_between = std::chrono::nanoseconds(1s) / tick_rate;
 
     while (!window.should_close()) {
-        // forced frame time delay
-        // TODO: dynamic framerate with fixed game physics rate
-        // before = std::chrono::high_resolution_clock::now();
-        // clock.tick(frametime);
-        // waiting = std::chrono::high_resolution_clock::now() - before;
+        float dt = ImGui::GetIO().DeltaTime;
 
         // scene rendering
         {
@@ -194,18 +201,29 @@ int Application::run() {
             Measurement m(stats.voxel_update);
 
             glfwPollEvents();
-            camera.move(window.move_input(), movement_speed / 60.0);
+
+            camera.move(
+                window.move_input(), movement_speed * dt
+            );
 
             // brush logic
             // TODO: add ignite
-            if (!show_settings && (left_down || right_down || middle_down)) {
-                Voxel vox = left_down ? sand : (right_down ? water : lava);
-                brush.fill(
-                    voxel_map, camera.position + camera.front * 20.0f, vox
-                );
-            }
+            if (!show_settings) {
 
-            voxel_map.update();
+                if (left_down || right_down || middle_down) {
+                    Voxel vox = left_down ? sand : (right_down ? water : lava);
+                    brush.fill(
+                        voxel_map, camera.position + camera.front * 20.0f, vox
+                    );
+                }
+
+                elapsed_since_tick += std::chrono::nanoseconds(unsigned(dt * 1'000'000'000));
+
+                if (elapsed_since_tick > tick_time_between) {
+                    voxel_map.update();
+                    elapsed_since_tick -= tick_time_between;
+                }
+            }
         }
 
         {
