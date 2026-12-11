@@ -31,15 +31,19 @@ public:
     void mark_active(
         Chunk &chunk, unsigned brick_index, const glm::ivec3 &brick_pos
     );
-    
+
     void mark_position_active(const glm::ivec3 &pos);
 
 private:
     void simulate(VoxelContext &ctx);
-    void simulate_ignitable(VoxelContext &ctx);
+    // powders
+    void simulate_ash(VoxelContext &ctx);
     void simulate_powder(VoxelContext &ctx);
+    // liquids
     void simulate_liquid(VoxelContext &ctx);
     void simulate_lava(VoxelContext &ctx);
+    // gasses
+    void simulate_fire(VoxelContext &ctx);
     void simulate_gas(VoxelContext &ctx);
 
     std::uint32_t get_voxel_hash(const VoxelContext &ctx);

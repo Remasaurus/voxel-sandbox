@@ -15,6 +15,44 @@ constexpr std::array<glm::ivec3, 6> neighbours = {
      }
 };
 
+constexpr std::array<glm::ivec3, 26> all_neighbours = {
+    {// Up
+     {0, 1, 0},
+     {-1, 1, 0},
+     {1, 1, 0},
+     {0, 1, -1},
+     {0, 1, 1},
+     // Up diagonals
+     {-1, 1, -1},
+     {-1, 1, 1},
+     {1, 1, -1},
+     {1, 1, 1},
+
+     // Sideways
+     {-1, 0, 0},
+     {1, 0, 0},
+     {0, 0, -1},
+     {0, 0, 1},
+     // Sideways diagonals
+     {-1, 0, -1},
+     {-1, 0, 1},
+     {1, 0, -1},
+     {1, 0, 1},
+
+     // Bottom
+     {0, -1, 0},
+     {-1, -1, 0},
+     {1, -1, 0},
+     {0, -1, -1},
+     {0, -1, 1},
+     // Bottom diagonals
+     {-1, -1, -1},
+     {-1, -1, 1},
+     {1, -1, -1},
+     {1, -1, 1}
+    }
+};
+
 constexpr std::array<glm::ivec3, 5> down_directions = {
     {{0, -1, 0}, {-1, -1, 0}, {1, -1, 0}, {0, -1, -1}, {0, -1, 1}}
 };
@@ -216,13 +254,14 @@ bool VoxelSimulator::try_sideways_directions(
 
 void VoxelSimulator::simulate(VoxelContext &ctx) {
     switch (ctx.voxel.material) {
-    case Material::Wood:
-    case Material::Leaf:
-        simulate_ignitable(ctx);
+    case Material::Fire:
+        simulate_fire(ctx);
         break;
     case Material::Sand:
-    case Material::Ash:
         simulate_powder(ctx);
+        break;
+    case Material::Ash:
+        simulate_ash(ctx);
         break;
     case Material::Water:
         simulate_liquid(ctx);
@@ -238,27 +277,27 @@ void VoxelSimulator::simulate(VoxelContext &ctx) {
     }
 }
 
-void VoxelSimulator::simulate_ignitable(VoxelContext &ctx) {
-    // A data value of zero means the wood is not burning
-    if (ctx.voxel.data == 0)
-        return;
-
-    // Burn down the remaining lifetime
-    --ctx.voxel.data;
-
-    if (ctx.voxel.data == 0) {
-        ctx.voxel.material = Material::Ash;
-        return;
-    }
-
-    // Keep the brick active until combustion finishes.
-    mark_position_active(ctx.pos);
-}
+// Powder simulators
 
 void VoxelSimulator::simulate_powder(VoxelContext &ctx) {
     // Fall downwards, or diagonally downwards if blocked
     try_directions(ctx, down_directions);
 }
+
+void VoxelSimulator::simulate_ash(VoxelContext &ctx) {
+    // fall downwards at half speed
+    if (ctx.voxel.data == 0) {
+        ctx.voxel.data++;
+        mark_position_active(ctx.pos);
+        return;
+    }
+
+    // Fall downwards
+    ctx.voxel.data = 0;
+    try_directions(ctx, down_directions);
+}
+
+// Liquid simulators
 
 void VoxelSimulator::simulate_liquid(VoxelContext &ctx) {
     // First attempt to fall downwards
@@ -289,15 +328,17 @@ void VoxelSimulator::simulate_lava(VoxelContext &ctx) {
             return;
         }
 
-        // Ignite neighbouring wood
-        if ((neighbour.material == Material::Wood || neighbour.material == Material::Leaf) && neighbour.data == 0) {
-            neighbour.data = 15;
+        // Ignite neighbouring ignitables
+        if ((neighbour.material == Material::Wood ||
+             neighbour.material == Material::Leaf)) {
+            neighbour = fire;
 
-            // Prevent the wood from being simulated again this tick.
+            // Prevent the ignitable from being simulated again this tick.
             const glm::ivec3 target_pos = ctx.pos + direction;
             const glm::ivec3 brick_pos = target_pos >> BrickIndexer::shift;
 
-            Chunk &chunk = voxel_map.get_chunk(brick_pos >> ChunkIndexer::shift);
+            Chunk &chunk =
+                voxel_map.get_chunk(brick_pos >> ChunkIndexer::shift);
 
             const unsigned brick_index = ChunkIndexer::to_index(brick_pos);
             const unsigned voxel_index = BrickIndexer::to_index(target_pos);
@@ -326,6 +367,8 @@ void VoxelSimulator::simulate_lava(VoxelContext &ctx) {
     ctx.try_move_sideways(horizontal_directions[saved_dir - 1]);
 }
 
+// Gas simulators
+
 void VoxelSimulator::simulate_gas(VoxelContext &ctx) {
     // rise upwards
     std::uint8_t saved_dir = ctx.voxel.data;
@@ -344,4 +387,63 @@ void VoxelSimulator::simulate_gas(VoxelContext &ctx) {
     // ctx.try_move_sideways(horizontal_directions[saved_dir - 1]); //this works
     // better for lava
     try_sideways_directions(ctx, saved_dir - 1);
+}
+
+void VoxelSimulator::simulate_fire(VoxelContext &ctx) {
+    if (ctx.voxel.data == 0) {
+        ctx.voxel = ash;
+        mark_position_active(ctx.pos);
+        return; // finished burning
+    }
+
+    // TODO: randomly burn voxels
+    // Burn neighbouring voxels
+    for (const glm::ivec3 &direction : all_neighbours) {
+        Voxel &neighbour = ctx.voxel_at(ctx.pos + direction);
+
+        // Water solidifies lava into stone
+        if (neighbour.material == Material::Water) {
+            ctx.voxel = ash;
+            return;
+        }
+
+        // Ignite neighbouring wood
+        if (neighbour.material == Material::Wood ||
+            neighbour.material == Material::Leaf) {
+            neighbour = fire;
+
+            // Prevent the wood from being simulated again this tick.
+            const glm::ivec3 target_pos = ctx.pos + direction;
+            const glm::ivec3 brick_pos = target_pos >> BrickIndexer::shift;
+
+            Chunk &chunk =
+                voxel_map.get_chunk(brick_pos >> ChunkIndexer::shift);
+
+            const unsigned brick_index = ChunkIndexer::to_index(brick_pos);
+            const unsigned voxel_index = BrickIndexer::to_index(target_pos);
+            chunk.at(brick_index).updated.set(voxel_index);
+
+            // Schedule its burning for the next tick.
+            mark_position_active(target_pos);
+        }
+    }
+
+    // decrement fuel and possibly become ash
+    --ctx.voxel.data;
+    if (ctx.voxel.data == 0) {
+        ctx.voxel = ash; // finished burning
+        mark_position_active(ctx.pos);
+        return;
+    }
+
+    // rise upwards
+    if (try_directions(ctx, up_directions)) {
+        return;
+    }
+    // rise sidewards on ceilings
+    if (!try_sideways_directions(
+            ctx, get_voxel_hash(ctx) % horizontal_directions.size()
+        )) {
+        mark_position_active(ctx.pos);
+    }
 }

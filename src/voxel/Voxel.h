@@ -42,7 +42,7 @@ enum class Material : std::uint8_t {
     // Gasses
     Steam = 0b0011,
     Smoke = 0b0111,
-    Propane = 0b1011,
+    Fire = 0b1011,
     Fart = 0b1111,
 };
 
@@ -76,3 +76,5 @@ constexpr Voxel sand = {.material = Material::Sand, .data = 0};
 constexpr Voxel water = {.material = Material::Water, .data = 0};
 constexpr Voxel lava = {.material = Material::Lava, .data = 0};
 constexpr Voxel stone = {.material = Material::Stone, .data = 0};
+constexpr Voxel fire = {.material = Material::Fire, .data = 15};
+constexpr Voxel ash = {.material = Material::Ash, .data = 0};

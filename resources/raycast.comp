@@ -82,7 +82,7 @@ const vec3 material_color[16] = {
     vec3(0.039, 0.231, 0.000), // Leaf
     vec3(0.350, 0.250, 0.180), // Mud
     vec3(0.850, 0.920, 1.000), // Snow
-    vec3(0.650, 0.780, 0.900), // Propane
+    vec3(1.000, 0.420, 0.000), // Fire
 
     vec3(0.420, 0.430, 0.450), // Stone
     vec3(0.950, 0.180, 0.025), // Lava
@@ -97,9 +97,7 @@ int ambient_occlusion_corner(bool side1, bool side2, bool corner) {
     return 3 - (int(side1) + int(side2) + int(corner));
 }
 
-uint wrapped_mod(int x, int y) {
-    return x - y * int(floor(x / float(y)));
-}
+uint wrapped_mod(int x, int y) { return x - y * int(floor(x / float(y))); }
 
 uint get_brick_before_count(Chunk chunk, uint brick_index) {
     if (brick_index < 32) {
@@ -140,7 +138,8 @@ bool is_brick_solid(Chunk chunk, uint brick_index) {
 }
 
 void request_chunk(uint chunk_index) {
-    if (request_buffer_binded == 0) return;
+    if (request_buffer_binded == 0)
+        return;
 
     if ((chunk_grid[chunk_index].ptr_load_req_lod & REQUEST_BIT) != 0)
         return;
@@ -327,7 +326,6 @@ HitResult cast_bricks(Chunk chunk, vec3 origin, vec3 dir, bvec3 mask) {
     result.hit = false;
     return result;
 }
-
 
 HitResult cast_ray(vec3 origin, vec3 dir) {
     HitResult result;

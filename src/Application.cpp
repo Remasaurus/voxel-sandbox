@@ -52,7 +52,7 @@ Application::Application() : voxel_map(terrain_generator), renderer(voxel_map) {
             unsigned new_radius = static_cast<unsigned>(
                 std::max(1, static_cast<int>(brush.radius) + static_cast<int>(dy))
             );
-            brush.radius = new_radius > 20 ? 20 : new_radius;
+            brush.radius = new_radius > 8 ? 8 : new_radius;
         }
     });
 
