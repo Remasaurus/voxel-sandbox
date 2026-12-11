@@ -65,7 +65,7 @@ Application::Application() : voxel_map(terrain_generator), renderer(voxel_map) {
         };
     });
 
-    camera.position = {-5000, 24, -5000};
+    camera.position = {-500000, 24, -500000};
 
     // Some window managers dont start window with resize event
     glm::vec2 size = window.size();
