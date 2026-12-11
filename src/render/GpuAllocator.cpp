@@ -11,8 +11,29 @@ std::uint32_t GpuAllocator::get_base(
     std::uint32_t index,
     std::uint32_t count
 ) {
-    auto result = index_to_allocation.find(index);
+    // auto result = index_to_base.find(index);
+    // if (result != index_to_base.end()) {
+    //     return result->second;
+    // }
+    //
+    // (void)count;
+    // std::uint32_t base = current_offset >> 2;
+    // index_to_base[index] = base;
+    //
+    // current_offset += 512 * 64;
+    //
+    // if (current_offset > buffer.size()) {
+    //     Buffer new_buffer(buffer.size() * 2);
+    //     new_buffer.copy_from(buffer);
+    //     buffer = std::move(new_buffer);
+    //     buffer.bind_buffer_base(2);
+    // }
+    //
+    // return base;
 
+
+
+    auto result = index_to_allocation.find(index);
     if (count == 0) {
         if (result != index_to_allocation.end()) {
             release(result->second);

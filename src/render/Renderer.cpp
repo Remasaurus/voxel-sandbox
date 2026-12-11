@@ -80,39 +80,6 @@ void Renderer::update_camera(const Camera &camera) {
         allocate_chunk_grid(camera.render_distance);
         return;
     }
-
-    if (current_chunk_pos != camera_chunk_pos) {
-
-        glm::ivec3 camera_delta = current_chunk_pos - camera_chunk_pos;
-        // Log::info("Camera moved {}, {}, {}", camera_delta.x, camera_delta.y,
-        // camera_delta.z);
-
-        // camera_chunk_pos = current_chunk_pos;
-        // camera_grid_pos =
-        //     wrapped_mod(camera_chunk_pos, static_cast<int>(grid_length));
-        //
-        // unload_shader.use();
-        // unload_shader.set_uniform("camera_grid_pos", camera_grid_pos);
-        // unload_shader.set_uniform("grid_length", grid_length);
-        //
-        // for (int axis = 0; axis < 3; axis++) {
-        //     if (camera_delta[axis] == 0)
-        //         continue;
-        //
-        //     unload_shader.set_uniform(
-        //         "axis_dir", camera_delta[axis] < 0 ? -(axis + 1) : (axis + 1)
-        //     );
-        //
-        //     // Log::info("Unloading {} planes",
-        //     // static_cast<unsigned>(std::abs(camera_delta[axis])));
-        //     glDispatchCompute(
-        //         std::ceil(grid_length / 8.0), std::ceil(grid_length / 8.0),
-        //         static_cast<unsigned>(std::abs(camera_delta[axis]))
-        //     );
-        // }
-        //
-        // glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
-    }
 }
 
 void Renderer::render(const Camera &camera, bool update) {
@@ -128,9 +95,6 @@ void Renderer::render(const Camera &camera, bool update) {
 
     glClearColor(1, 0.0, 0.8, 1);
     glClear(GL_COLOR_BUFFER_BIT);
-
-    // Log::info("camera ({}, {}, {})", camera.position.x, camera.position.y, camera.position.z);
-    // Log::info("chunk ({}, {}, {})", camera_chunk_pos.x, camera_chunk_pos.y, camera_chunk_pos.z);
 
     // Raycast voxel
     {

@@ -65,6 +65,8 @@ target_sources(
         ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp
 )
 
+target_link_libraries(imgui PRIVATE glfw)
+
 #
 # stb_image
 #
@@ -111,7 +113,8 @@ target_sources(
 
 target_include_directories(${PROJECT_NAME} SYSTEM PRIVATE glad/include)
 
-target_link_libraries(${PROJECT_NAME} PRIVATE OpenGL::GL glfw glm imgui stb_image FastNoise2)
+target_link_libraries(${PROJECT_NAME} PRIVATE
+    OpenGL::GL glfw glm imgui stb_image FastNoise2)
 
 #
 # Add warnings

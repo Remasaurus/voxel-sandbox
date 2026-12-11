@@ -185,14 +185,18 @@ public:
     };
 
 
-    DirtyChunk pop_dirty_chunk() {
+    DirtyChunk get_dirty_chunk() {
         if (dirty_chunks.empty()) return {};
 
         auto dirty_chunk = dirty_chunks.back();
-        dirty_chunks.pop_back();
 
-        dirty_chunk.chunk->dirty = false;
         return dirty_chunk;
+    }
+
+    void pop_dirty() {
+        auto dirty_chunk = dirty_chunks.back();
+        dirty_chunk.chunk->dirty = false;
+        dirty_chunks.pop_back();
     }
 
 

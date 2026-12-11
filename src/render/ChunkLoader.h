@@ -31,7 +31,7 @@ public:
         Duration sync_upload;
     } stats;
 
-    static constexpr unsigned max_requests_per_frame = 1024;
+    static constexpr unsigned max_requests_per_frame = 32768;
 
     // average 32 bricks + average 256 voxel per brick
     // static constexpr unsigned max_voxels_per_frame = 32768 * 32 * 256; 
