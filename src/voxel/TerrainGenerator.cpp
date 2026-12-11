@@ -252,13 +252,13 @@ static FastNoise::SmartNode<> make_height_noise() {
 
     auto fbm = FastNoise::New<FastNoise::FractalFBm>();
     fbm->SetSource(simplex);
-    fbm->SetOctaveCount(5);     // layers of detail
-    fbm->SetGain(0.5f);         // each octave contributes half as much
-    fbm->SetLacunarity(2.0f);   // each octave is twice the frequency
+    fbm->SetOctaveCount(5);     
+    fbm->SetGain(0.5f);         
+    fbm->SetLacunarity(2.0f);   
 
     auto scaled = FastNoise::New<FastNoise::DomainScale>();
     scaled->SetSource(fbm);
-    scaled->SetScaling(0.125f);    // ~100 voxel wide features
+    scaled->SetScaling(0.125f);    
 
     return scaled;
 }
