@@ -20,7 +20,7 @@ const uint REQUEST_BIT = 4;
 const uint LOAD_BIT = 8;
 
 uint wrapped_mod(int x, int y) {
-    return x - y * int(floor(float(x) / float(y)));
+    return x - y * int(floor(x / float(y)));
 }
 
 void main() {

@@ -234,7 +234,9 @@ int Application::run() {
 
                 if (elapsed_since_tick > tick_time_between) {
                     voxel_map.update();
-                    elapsed_since_tick -= tick_time_between;
+
+                    elapsed_since_tick %= tick_time_between;
+
                 }
             }
         }

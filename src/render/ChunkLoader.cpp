@@ -274,7 +274,7 @@ void ChunkLoader::fill_upload_buffers() {
 }
 
 void ChunkLoader::process_dirty_chunks(UploadRegion& region) {
-    VoxelMap::DirtyChunk dirty_chunk = voxel_map_.pop_dirty_chunk();
+    VoxelMap::DirtyChunk dirty_chunk = voxel_map_.get_dirty_chunk();
     unsigned grid_length_squared = current_grid_length * current_grid_length;
 
     while (dirty_chunk.chunk) {
@@ -285,23 +285,20 @@ void ChunkLoader::process_dirty_chunks(UploadRegion& region) {
             glm::abs(camera_to_dirty),
             glm::ivec3(static_cast<int>(current_render_distance))
         ))) {
-            dirty_chunk = voxel_map_.pop_dirty_chunk();
+            voxel_map_.pop_dirty();
+            dirty_chunk = voxel_map_.get_dirty_chunk();
             continue;
         }
-
-        // if (dirty_chunk.chunk_pos != glm::ivec3(0)) {
-        //     dirty_chunk = voxel_map_.pop_dirty_chunk();
-        //     continue;
-        // }
 
         Log::info("Dirty chunk {}, {}, {}", dirty_chunk.chunk_pos.x, dirty_chunk.chunk_pos.y, dirty_chunk.chunk_pos.z);
 
         glm::ivec3 grid_pos = wrapped_mod(dirty_chunk.chunk_pos, static_cast<int>(current_grid_length));
         std::uint32_t chunk_index = to_index_cube(grid_pos, current_grid_length, grid_length_squared);
 
-        // FIXME: chunk is lost to the void
         if (!write_chunk(*dirty_chunk.chunk, chunk_index, region)) break;
-        dirty_chunk = voxel_map_.pop_dirty_chunk();
+
+        voxel_map_.pop_dirty();
+        dirty_chunk = voxel_map_.get_dirty_chunk();
     }
 }
 
@@ -398,7 +395,7 @@ void ChunkLoader::sync_upload_buffers() {
         std::uint32_t chunk_count = region.chunk_info_end - region.chunk_info_begin;
         std::uint32_t voxel_count = region.voxel_end - region.voxel_begin;
 
-        // Log::info("Region {} has finished writing: Updating {} chunks and {} voxels", i, chunk_count, voxel_count);
+        Log::info("Region {} has finished writing: Updating {} chunks and {} voxels", i, chunk_count, voxel_count);
 
         if (chunk_count == 0) continue;
 
