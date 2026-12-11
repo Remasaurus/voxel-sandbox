@@ -198,7 +198,7 @@ int Application::run() {
 
     Clock clock;
 
-    window.set_swap_interval(1);
+    window.set_swap_interval(0);
 
     tick_time_between = std::chrono::nanoseconds(1s) / tick_rate;
 
