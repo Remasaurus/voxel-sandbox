@@ -2,6 +2,12 @@ Because we use c++23 we can not build it normally on the labpcs because we need 
 it is also adviced to put this in the /local/<YOUR_STUDENT_NUMBER>/ file because of the limited /home storage
 
 ```
+cd /local/<YOUR_STUDENT_NUMBER>
+git clone https://github.com/Remasaurus/voxel-sandbox.git
+cd voxel-sandbox/
+```
+
+```
 mkdir -p ~/.config/containers
 mkdir -p "/local/<YOUR_STUDENT_NUMBER>/containers/storage"
 ```
