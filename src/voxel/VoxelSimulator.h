@@ -39,6 +39,7 @@ private:
     void simulate_liquid(VoxelContext &ctx);
     void simulate_gas(VoxelContext &ctx);
 
+    std::uint32_t get_voxel_hash(const VoxelContext &ctx);
     template <std::size_t N>
     bool try_directions(
         VoxelContext &ctx, const std::array<glm::ivec3, N> &directions
@@ -46,6 +47,7 @@ private:
     bool try_sideways_directions(VoxelContext &ctx, const std::uint32_t offset);
 
     bool simulating = false;
+    size_t tick = 0;
 
     VoxelMap &voxel_map;
 

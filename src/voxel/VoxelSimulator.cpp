@@ -102,6 +102,7 @@ void VoxelSimulator::mark_active(
 }
 
 void VoxelSimulator::update() {
+    tick++;
     simulating = true;
 
     // Allow active bricks to be scheduled again during this simulation step
@@ -145,13 +146,33 @@ void VoxelSimulator::update() {
 
 // Direction selection
 
+std::uint32_t VoxelSimulator::get_voxel_hash(const VoxelContext &ctx) {
+    // reuse lowbias32 logic from raycast.comp
+    const glm::ivec3 &pos = ctx.pos;
+    std::uint32_t hash = static_cast<std::uint32_t>(pos.x) * 0x8da6b343u ^
+                         static_cast<std::uint32_t>(pos.y) * 0xd8163841u ^
+                         static_cast<std::uint32_t>(pos.z) * 0xcb1ab31fu ^
+                         static_cast<std::uint32_t>(tick);
+
+    hash ^= hash >> 16;
+    hash *= 0x7feb352du;
+    hash ^= hash >> 15;
+    hash *= 0x846ca68bu;
+    hash ^= hash >> 16;
+
+    return hash;
+}
+
 template <size_t N>
 bool VoxelSimulator::try_directions(
     VoxelContext &ctx, const std::array<glm::ivec3, N> &directions
 ) {
+    std::uint32_t offset = get_voxel_hash(ctx) % N;
     for (size_t i = 0; i < N; ++i) {
-        if (ctx.try_move(directions[i]))
+        const std::size_t index = (i + offset) % N;
+        if (ctx.try_move(directions[index])) {
             return true;
+        }
     }
 
     return false;
@@ -164,8 +185,9 @@ bool VoxelSimulator::try_sideways_directions(
     for (std::size_t i = 0; i < horizontal_directions.size(); ++i) {
         const std::size_t index = (i + offset) % horizontal_directions.size();
 
-        if (ctx.try_move_sideways(horizontal_directions[index]))
+        if (ctx.try_move_sideways(horizontal_directions[index])) {
             return true;
+        }
     }
 
     return false;
@@ -209,8 +231,8 @@ void VoxelSimulator::simulate_powder(VoxelContext &ctx) {
 }
 
 void VoxelSimulator::simulate_liquid(VoxelContext &ctx) {
-    // First attempt to fall downwards or diagonally
-    std::uint8_t old_data = ctx.voxel.data;
+    // First attempt to fall downwards
+    std::uint8_t saved_dir = ctx.voxel.data;
     for (size_t i = 0; i < down_directions.size(); ++i) {
         ctx.voxel.data = i; // store direction of falling
         if (ctx.try_move(down_directions[i])) {
@@ -218,24 +240,30 @@ void VoxelSimulator::simulate_liquid(VoxelContext &ctx) {
         }
     }
 
-    // liquids with momentum get to move sideways
-    if (old_data) {
-        ctx.voxel.data = old_data;
-        try_sideways_directions(ctx, old_data);
+    // liquids move sideways
+    if (saved_dir == 0) {
+        saved_dir = (get_voxel_hash(ctx) % horizontal_directions.size()) + 1;
     }
+    ctx.voxel.data = saved_dir;
+    // ctx.try_move_sideways(horizontal_directions[saved_dir - 1]); //this works better for lava
+    try_sideways_directions(ctx, saved_dir - 1);
 }
 
 void VoxelSimulator::simulate_gas(VoxelContext &ctx) {
     // rise upwards
-    for (size_t i = 0; i < up_directions.size(); ++i) {
-        if (ctx.try_move(up_directions[i])) {
-            if (i > 0) {
-                ctx.voxel.data = i - 1; // store direction of rising
-            }
+    std::uint8_t saved_dir = ctx.voxel.data;
+    for (size_t i = 0; i < down_directions.size(); ++i) {
+        ctx.voxel.data = i; // store direction of falling
+        if (ctx.try_move(down_directions[i])) {
             return;
         }
     }
 
-    // gasses with momentum get to move sideways
-    try_sideways_directions(ctx, ctx.voxel.data);
+    // gasses move sideways along ceilings
+    if (saved_dir == 0) {
+        saved_dir = (get_voxel_hash(ctx) % horizontal_directions.size()) + 1;
+    }
+    ctx.voxel.data = saved_dir;
+    // ctx.try_move_sideways(horizontal_directions[saved_dir - 1]); //this works better for lava
+    try_sideways_directions(ctx, saved_dir - 1);
 }
