@@ -33,7 +33,7 @@ void log_gl() {
 } // namespace
 
 int main(void) {
-    glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
+    // glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
     glfwInit();
 
 #ifdef NDEBUG

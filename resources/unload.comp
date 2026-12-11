@@ -35,7 +35,7 @@ void main() {
 
     // gl_GlobalInvocationID.xy represent the width and height of the plane and z the depth.
     uvec3 id = gl_GlobalInvocationID;
-    id.z = wrapped_mod(camera_grid_pos[axis] - dir * render_distance + dir * int(id.z), int(grid_length));
+    id.z = wrapped_mod(camera_grid_pos[axis] + dir * render_distance - dir * int(id.z), int(grid_length));
 
     uvec3 coord;
     if (axis == 0) { // x

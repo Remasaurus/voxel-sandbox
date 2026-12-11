@@ -65,7 +65,7 @@ Application::Application() : voxel_map(terrain_generator), renderer(voxel_map) {
         };
     });
 
-    camera.position = {0, 24, 0};
+    camera.position = {-500000, 24, -500000};
 
     // Some window managers dont start window with resize event
     glm::vec2 size = window.size();
@@ -198,7 +198,7 @@ int Application::run() {
 
     Clock clock;
 
-    window.set_swap_interval(0);
+    window.set_swap_interval(1);
 
     tick_time_between = std::chrono::nanoseconds(1s) / tick_rate;
 
