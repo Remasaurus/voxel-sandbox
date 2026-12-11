@@ -3,6 +3,7 @@
 #include "render/Renderer.h"
 #include "Log.h"
 #include "Window.h"
+#include <algorithm>
 #include <GLFW/glfw3.h>
 #include <mutex>
 

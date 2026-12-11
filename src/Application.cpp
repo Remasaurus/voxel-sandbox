@@ -28,7 +28,7 @@ Application::Application() : voxel_map(terrain_generator), renderer(voxel_map) {
     window.capture_mouse();
 
     window.on_mouse_move([this](double dx, double dy) {
-        if (!show_settings) {
+        if (!show_settings && std::abs(dx) < 100.0 && std::abs(dy) < 100.0) {
             camera.rotate(glm::vec2(dx, -dy) * (rotation_speed * 0.01f));
         }
     });
