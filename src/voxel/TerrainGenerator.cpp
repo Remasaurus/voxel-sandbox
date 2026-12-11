@@ -8,29 +8,11 @@
 #include <sys/types.h>
 #include <FastNoise/FastNoise.h>
 
-//Brick TerrainGenerator::get_brick(const glm::ivec3& pos) {
-//    glm::ivec3 voxel_min = pos << BrickIndexer::shift;
-//    Brick output_brick;
-//    if(voxel_min.y >= ground_y) {
-//        output_brick.voxels.fill(air);
-//    } else {
-//        fill_ground(&output_brick, voxel_min);
-//    }
-//
-//    return output_brick;
-//}
-
-// pos is the position of chunk in the world
-// to go to vox position i need to 
-// chunk.at maakt een brick
-// check if brick is empty and do no brickref chunk.at
-
 static constexpr int n_voxels_brick = BrickIndexer::max_length;
 static constexpr int n_bricks_chunk = ChunkIndexer::max_length;
 static constexpr int n_voxels_chunk = ChunkIndexer::max_length * n_voxels_brick;
 
 std::mt19937 TerrainGenerator::place_rng(int x, int z) const {
-                              //nice
     auto mt_seed = std::seed_seq{seed, static_cast<uint32_t>(x),static_cast<uint32_t>(z)};
     return std::mt19937(mt_seed);
 }
