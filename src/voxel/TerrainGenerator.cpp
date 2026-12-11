@@ -2,9 +2,11 @@
 #include "VoxFileParser.h"
 #include "Voxel.h"
 #include "VoxelMap.h"
+#include <FastNoise/Generators/Perlin.h>
 #include <glm/ext/vector_int3.hpp>
 #include <random>
 #include <sys/types.h>
+#include <FastNoise/FastNoise.h>
 
 //Brick TerrainGenerator::get_brick(const glm::ivec3& pos) {
 //    glm::ivec3 voxel_min = pos << BrickIndexer::shift;
@@ -23,16 +25,17 @@
 // chunk.at maakt een brick
 // check if brick is empty and do no brickref chunk.at
 
-std::mt19937 TerrainGenerator::place_rng(int x, int z) const{
+static constexpr int n_voxels_brick = BrickIndexer::max_length;
+static constexpr int n_bricks_chunk = ChunkIndexer::max_length;
+static constexpr int n_voxels_chunk = ChunkIndexer::max_length * n_voxels_brick;
+
+std::mt19937 TerrainGenerator::place_rng(int x, int z) const {
                               //nice
-    auto seed = std::seed_seq{69420u, static_cast<uint32_t>(x),static_cast<uint32_t>(z)};
-    return std::mt19937(seed);
+    auto mt_seed = std::seed_seq{seed, static_cast<uint32_t>(x),static_cast<uint32_t>(z)};
+    return std::mt19937(mt_seed);
 }
 
 void TerrainGenerator::stamp_model(Chunk *chunk, const glm::ivec3 *chunk_pos, const VoxModel *model, const glm::ivec3 *spawn_point) const {
-    constexpr int n_voxels_brick = BrickIndexer::max_length;
-    constexpr int n_voxels_chunk = ChunkIndexer::max_length * n_voxels_brick;
-
     glm::ivec3 min_brick_pos = *chunk_pos << ChunkIndexer::shift;
 
     const glm::ivec3 chunk_min_voxel_pos =  min_brick_pos << BrickIndexer::shift;
@@ -65,7 +68,7 @@ void TerrainGenerator::stamp_model(Chunk *chunk, const glm::ivec3 *chunk_pos, co
                 const glm::ivec3 last_voxel = glm::min(overlap_max, brick_max_voxel_pos);
 
                 Brick* brick = nullptr;
-
+                // do the same as above but then for voxels
                 for (int z = first_voxel.z; z <= last_voxel.z; z++) {
                     for (int y = first_voxel.y; y <= last_voxel.y; y++) {
                         size_t model_index = to_index((glm::ivec3{first_voxel.x,y,z} - *spawn_point), model_width, model_height);
@@ -91,6 +94,7 @@ void TerrainGenerator::stamp_model(Chunk *chunk, const glm::ivec3 *chunk_pos, co
     }
 }
 
+
 void TerrainGenerator::spawn_structures(Chunk *chunk, const glm::ivec3& pos) const {
     const auto& model = vox_models[0];
     if(model.voxels.empty()) {
@@ -102,10 +106,10 @@ void TerrainGenerator::spawn_structures(Chunk *chunk, const glm::ivec3& pos) con
     std::uniform_int_distribution<int> height_distribution(0, 16);
 
     // we check chunks that could have spawned a model that ends party up in this one
+    // so we can call stamp_model on these chunks later
     for(int z = pos.z - n_of_chunks_reached_z; z<=pos.z; z++){
         for(int x = pos.x - n_of_chunks_reached_x; x<=pos.x; x++){
             auto rng = place_rng(x, z);
-            const int structure_ground_y = rng() % 16;
 
             if(rng() % (32) != 0) {
                 continue;
@@ -113,6 +117,9 @@ void TerrainGenerator::spawn_structures(Chunk *chunk, const glm::ivec3& pos) con
 
             size_t model_index = (rng()%100) < 80 ? 0 : 1;
             const auto& vox_model = vox_models[model_index];
+            const auto model_middle = vox_model.dimensions / 2;
+            const int structure_ground_y = height_at(x + model_middle.x, z + model_middle.z);
+
             if(vox_model.voxels.empty()) continue;
             const glm::ivec3 spawn_point{
                 x * vox_per_chunk + static_cast<int>(rng() % vox_per_chunk),
@@ -149,21 +156,26 @@ TerrainGenerator::TerrainGenerator() {
 }
 
 Chunk TerrainGenerator::get_chunk(const glm::ivec3& pos) {
-    glm::ivec3 min_brick_pos = pos << ChunkIndexer::shift;
+    const glm::ivec3 min_brick_pos = pos << ChunkIndexer::shift;
+    const glm::ivec3 min_chunk_vox = min_brick_pos << BrickIndexer::shift;
+    
     Chunk chunk;
     auto rng = place_rng(pos.x, pos.z);
-    const int height = rng() % 16;
-    //const int height = 0;
+    const auto height_map = generate_height_map(pos.x, pos.z);
+    const auto height_ranges = get_height_range_brick(height_map);
 
     for (int z = 0; z < ChunkIndexer::max_length; z++) {
         for (int y = 0; y < ChunkIndexer::max_length; y++) {
             for (int x = 0; x < ChunkIndexer::max_length; x++) {
+
                 const glm::ivec3 current_pos{x,y,z};
                 const glm::ivec3 brick_pos = min_brick_pos | current_pos;
                 const glm::ivec3 voxel_min = brick_pos << BrickIndexer::shift;
-                if(voxel_min.y >= height) continue;
+
+                const auto& range = height_ranges[static_cast<size_t>(z * n_bricks_chunk + x)];
+                if(voxel_min.y >= range.max_height) continue;
                 const uint index = ChunkIndexer::to_index(current_pos);
-                fill_brick(&chunk.at(index), brick_pos, height);
+                fill_brick(&chunk.at(index), brick_pos, height_map, range, min_chunk_vox);
             }
         }
     }
@@ -172,29 +184,87 @@ Chunk TerrainGenerator::get_chunk(const glm::ivec3& pos) {
     return chunk;
 }
 
-void TerrainGenerator::fill_ground(Brick *brick, const glm::ivec3& voxel_min, int height) const {
+int TerrainGenerator::convert_noise_to_height(float value) const {
+    constexpr float max_height = 10.f;
+    constexpr float min_height = 0.f;
+    return static_cast<int>(min_height + (value+1.f) * max_height);
+}
+
+std::vector<TerrainGenerator::HeightRange> TerrainGenerator::get_height_range_brick(const std::vector<float>& height_map) {
+    std::vector<TerrainGenerator::HeightRange>output(n_bricks_chunk * n_bricks_chunk);
+    for (int z = 0; z < ChunkIndexer::max_length; z++) {
+        for (int x = 0; x < ChunkIndexer::max_length; x++) {
+            int max_height = INT_MIN;
+            int min_height = INT_MAX;
+            const int vox_x_start = x * n_voxels_brick;
+            const int vox_z_start = z * n_voxels_brick;
+
+            for (int bz = 0; bz < BrickIndexer::max_length; bz++) {
+                for (int bx = 0; bx < BrickIndexer::max_length; bx++) {
+                    size_t index = static_cast<size_t>((vox_z_start+bz) * n_voxels_chunk + (vox_x_start+bx)); 
+                    float noise = height_map[index];
+                    int curr_height = convert_noise_to_height(noise);
+                    min_height = std::min(min_height, curr_height);
+                    max_height = std::max(max_height, curr_height);
+                }
+            }
+            output[static_cast<size_t>(z * n_bricks_chunk + x)] = {min_height, max_height};
+        }
+    }
+    return output;
+}
+
+void TerrainGenerator::fill_brick(
+    Brick *brick, const glm::ivec3 &pos, const std::vector<float> &height_map,
+    const HeightRange &range, const glm::ivec3 &min_chunk_vox
+) const {
+    glm::ivec3 voxel_min = pos << BrickIndexer::shift;
     glm::ivec3 voxel_max = voxel_min | BrickIndexer::mask;
 
-    if(voxel_max.y < height) {
+    if(voxel_max.y < range.min_height) {
         brick->voxels.fill(dirt);
         return;
     }
 
     brick->voxels.fill(air);
-    for (int z = voxel_min.z; z <= voxel_max.z; z++)
-        for (int y = voxel_min.y; y <= voxel_max.y; y++) {
-            if(y >= height) break;
-            for (int x = voxel_min.x; x <= voxel_max.x; x++) {
-                brick->voxels[BrickIndexer::to_index(x, y, z)] = dirt;
+
+    for (int z = voxel_min.z; z <= voxel_max.z; z++) {
+        for (int x = voxel_min.x; x <= voxel_max.x; x++) {
+            const int local_z = z - min_chunk_vox.z;
+            const int local_x = x - min_chunk_vox.x;
+            size_t index = static_cast<size_t>(local_z * n_voxels_chunk + local_x);
+            const int height = convert_noise_to_height(height_map[index]);
+
+            for (int y = voxel_min.y; y <= voxel_max.y; y++) {
+            if (y >= height)
+                break;
+
+            brick->voxels[BrickIndexer::to_index(x, y, z)] = dirt;
             }
         }
-}
-
-void TerrainGenerator::fill_brick(Brick *brick, const glm::ivec3& pos, int height) const {
-    glm::ivec3 voxel_min = pos << BrickIndexer::shift;
-    if(voxel_min.y >= height) {
-        return;
     }
-    fill_ground(brick, voxel_min, height);
 }
 
+auto generator = FastNoise::New<FastNoise::Simplex>();
+std::vector<float> TerrainGenerator::generate_height_map(int chunk_pos_x, int chunk_pos_z) const {
+    float x_offset = chunk_pos_x * n_voxels_chunk;
+    float y_offset = chunk_pos_z * n_voxels_chunk;
+    int x_count = n_voxels_chunk;
+    int y_count = n_voxels_chunk;
+    float x_step_size = 1.f;
+    float y_step_size = 1.f;
+
+    std::vector<float> output(n_voxels_chunk * n_voxels_chunk);
+
+    generator->GenUniformGrid2D(
+        output.data(), x_offset, y_offset, x_count, y_count,
+        x_step_size, y_step_size, seed
+    );
+    return output;
+}
+
+int TerrainGenerator::height_at(int x, int z) const {
+    const float noise = generator->GenSingle2D(
+        static_cast<float>(x), static_cast<float>(z), seed);
+    return convert_noise_to_height(noise);
+}

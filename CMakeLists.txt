@@ -32,7 +32,15 @@ FetchContent_Declare(
     SYSTEM
 )
 
-FetchContent_MakeAvailable(glfw glm imgui)
+FetchContent_Declare(
+    FastNoise2
+    GIT_REPOSITORY https://github.com/Auburn/FastNoise2/ 
+    GIT_TAG v1.1.1
+    SYSTEM
+)
+
+
+FetchContent_MakeAvailable(glfw glm imgui FastNoise2)
 
 #
 # Dear ImGui
@@ -103,7 +111,7 @@ target_sources(
 
 target_include_directories(${PROJECT_NAME} SYSTEM PRIVATE glad/include)
 
-target_link_libraries(${PROJECT_NAME} PRIVATE OpenGL::GL glfw glm imgui stb_image)
+target_link_libraries(${PROJECT_NAME} PRIVATE OpenGL::GL glfw glm imgui stb_image FastNoise2)
 
 #
 # Add warnings
