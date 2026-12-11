@@ -22,8 +22,6 @@ runroot = "/run/user/$(id -u)/containers"
 [storage.options.overlay]
 ignore_chown_errors = "true"
 EOF
-
-EOF
 ```
 
 ```
