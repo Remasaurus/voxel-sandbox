@@ -129,8 +129,8 @@ bool VoxelContext::try_move_sideways(const glm::ivec3 &direction) {
         return false;
 
     // Only spread sideways if the destination has something underneath it.
-    Material under_type = voxel_at(target_pos + down).material;
-    if (!(under_type == Material::Air || under_type == voxel.material))
+    Voxel under_voxel = voxel_at(target_pos + down);
+    if (!(voxel.is_air() || under_voxel.logic() == voxel.logic()))
         return false;
 
     return try_move(direction);
@@ -269,7 +269,7 @@ void VoxelSimulator::simulate(VoxelContext &ctx) {
     case Material::Lava:
         simulate_lava(ctx);
         break;
-    case Material::Steam:
+    case Material::Smoke:
         simulate_gas(ctx);
         break;
     default:
@@ -370,23 +370,11 @@ void VoxelSimulator::simulate_lava(VoxelContext &ctx) {
 // Gas simulators
 
 void VoxelSimulator::simulate_gas(VoxelContext &ctx) {
-    // rise upwards
-    std::uint8_t saved_dir = ctx.voxel.data;
-    for (size_t i = 0; i < up_directions.size(); ++i) {
-        ctx.voxel.data = i;
-        if (ctx.try_move(up_directions[i])) {
-            return;
-        }
+    // rise upwards or along ceilings
+    if (try_directions(ctx, up_directions) ||
+        try_directions(ctx, horizontal_directions)) {
+        return;
     }
-
-    // gasses move sideways along ceilings
-    if (saved_dir == 0) {
-        saved_dir = (get_voxel_hash(ctx) % horizontal_directions.size()) + 1;
-    }
-    ctx.voxel.data = saved_dir;
-    // ctx.try_move_sideways(horizontal_directions[saved_dir - 1]); //this works
-    // better for lava
-    try_sideways_directions(ctx, saved_dir - 1);
 }
 
 void VoxelSimulator::simulate_fire(VoxelContext &ctx) {
@@ -396,7 +384,6 @@ void VoxelSimulator::simulate_fire(VoxelContext &ctx) {
         return; // finished burning
     }
 
-    // TODO: randomly burn voxels
     // Burn neighbouring voxels
     for (const glm::ivec3 &direction : all_neighbours) {
         Voxel &neighbour = ctx.voxel_at(ctx.pos + direction);
@@ -436,14 +423,9 @@ void VoxelSimulator::simulate_fire(VoxelContext &ctx) {
         return;
     }
 
-    // rise upwards
-    if (try_directions(ctx, up_directions)) {
-        return;
-    }
-    // rise sidewards on ceilings
-    if (!try_sideways_directions(
-            ctx, get_voxel_hash(ctx) % horizontal_directions.size()
-        )) {
+    // rise upwards and sidewards on ceilings
+    if (!(try_directions(ctx, up_directions) ||
+          try_directions(ctx, horizontal_directions))) {
         mark_position_active(ctx.pos);
     }
 }

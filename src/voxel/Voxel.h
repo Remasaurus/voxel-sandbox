@@ -42,8 +42,8 @@ enum class Material : std::uint8_t {
     // Gasses
     Steam = 0b0011,
     Smoke = 0b0111,
-    Fire = 0b1011,
-    Fart = 0b1111,
+    Fart = 0b1011,
+    Fire = 0b1111,
 };
 
 struct Voxel {
@@ -78,3 +78,4 @@ constexpr Voxel lava = {.material = Material::Lava, .data = 0};
 constexpr Voxel stone = {.material = Material::Stone, .data = 0};
 constexpr Voxel fire = {.material = Material::Fire, .data = 15};
 constexpr Voxel ash = {.material = Material::Ash, .data = 0};
+constexpr Voxel smoke = {.material = Material::Smoke, .data = 0};

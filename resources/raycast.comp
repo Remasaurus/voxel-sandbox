@@ -41,6 +41,7 @@ const uint BASE_POINTER_SHIFT = 4;
 const uint MAX_REQUEST_COUNT = 1024;
 
 const uint VOXEL_MATERIAL_MASK = 15; // 2^4 - 1;
+const uint VOXEL_DATA_SHIFT = 4;     // 0xFF00 >> 4
 
 const uint CHUNK_BRICK_SIZE = 4;     // 4bricks
 const uint CHUNK_BRICK_BITS = 2;     // 2^2 = 4
@@ -82,12 +83,20 @@ const vec3 material_color[16] = {
     vec3(0.039, 0.231, 0.000), // Leaf
     vec3(0.350, 0.250, 0.180), // Mud
     vec3(0.850, 0.920, 1.000), // Snow
+    vec3(0.620, 0.780, 0.300), // Fart
+
+    vec3(0.200, 0.200, 0.220), // Stone
+    vec3(0.850, 0.080, 0.000), // Lava
+    vec3(0.420, 0.390, 0.340), // Ash
     vec3(1.000, 0.420, 0.000), // Fire
 
-    vec3(0.420, 0.430, 0.450), // Stone
-    vec3(0.950, 0.180, 0.025), // Lava
-    vec3(0.420, 0.390, 0.340), // Ash
-    vec3(0.620, 0.780, 0.300), // Fart
+};
+
+const vec3 lava_colors[4] = {
+    vec3(0.45, 0.015, 0.0), // Deep red
+    vec3(0.85, 0.080, 0.0),  // Red
+    vec3(1.0, 0.20, 0.0),   // Orange
+    vec3(1.0, 0.65, 0.0)    // Yellow
 };
 
 int ambient_occlusion_corner(bool side1, bool side2, bool corner) {
@@ -418,12 +427,21 @@ void main() {
     } else if (result.hit) {
 
         float t = pow(result.dist / render_distance, 3);
-        uint material = result.voxel & VOXEL_MATERIAL_MASK;
 
         float hashable = dot(result.pos, vec3(93.168, 13.859, 19.256));
 
+        uint material = result.voxel & VOXEL_MATERIAL_MASK;
+        uint data = result.voxel >> VOXEL_DATA_SHIFT;
+        float hash = random01(hashable);
         vec3 color = material_color[material];
-        color += random01(hashable) * vec3(0.1);
+
+        if (material == 13u) { // Lava
+            float lava_t = hash * 3.9999;
+            int index = int(lava_t);
+
+            color = mix(color, lava_colors[index], fract(lava_t));
+        }
+        color += hash * vec3(0.1);
 
         if (result.normal.y == -1) {
             color *= -0.6;
