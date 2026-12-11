@@ -75,3 +75,4 @@ constexpr Voxel dirt = {.material = Material::Dirt, .data = 0};
 constexpr Voxel sand = {.material = Material::Sand, .data = 0};
 constexpr Voxel water = {.material = Material::Water, .data = 0};
 constexpr Voxel lava = {.material = Material::Lava, .data = 0};
+constexpr Voxel stone = {.material = Material::Stone, .data = 0};

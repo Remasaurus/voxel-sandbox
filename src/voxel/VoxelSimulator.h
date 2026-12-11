@@ -17,7 +17,7 @@ struct VoxelContext {
     Voxel &voxel;
     glm::ivec3 pos;
 
-    Voxel voxel_at(const glm::ivec3 &target) const;
+    Voxel &voxel_at(const glm::ivec3 &target) const;
     bool try_move(const glm::ivec3 &direction);
     bool try_move_sideways(const glm::ivec3 &direction);
 };
@@ -31,12 +31,15 @@ public:
     void mark_active(
         Chunk &chunk, unsigned brick_index, const glm::ivec3 &brick_pos
     );
+    
+    void mark_position_active(const glm::ivec3 &pos);
 
 private:
     void simulate(VoxelContext &ctx);
-    void simulate_solid(VoxelContext &ctx);
+    void simulate_ignitable(VoxelContext &ctx);
     void simulate_powder(VoxelContext &ctx);
     void simulate_liquid(VoxelContext &ctx);
+    void simulate_lava(VoxelContext &ctx);
     void simulate_gas(VoxelContext &ctx);
 
     std::uint32_t get_voxel_hash(const VoxelContext &ctx);
