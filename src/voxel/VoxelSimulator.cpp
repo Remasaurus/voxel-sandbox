@@ -81,7 +81,7 @@ bool VoxelContext::try_move_sideways(const glm::ivec3 &direction) {
 
     // Only spread sideways if the destination has something underneath it.
     Material under_type = voxel_at(target_pos + down).material;
-    if (!(under_type == Material::Air || under_type == Material::Water))
+    if (!(under_type == Material::Air || under_type == voxel.material))
         return false;
 
     return try_move(direction);
@@ -245,8 +245,12 @@ void VoxelSimulator::simulate_liquid(VoxelContext &ctx) {
         saved_dir = (get_voxel_hash(ctx) % horizontal_directions.size()) + 1;
     }
     ctx.voxel.data = saved_dir;
-    // ctx.try_move_sideways(horizontal_directions[saved_dir - 1]); //this works better for lava
-    try_sideways_directions(ctx, saved_dir - 1);
+    if (ctx.voxel.material == Material::Lava) {
+        // this works better for lava
+        ctx.try_move_sideways(horizontal_directions[saved_dir - 1]);
+    } else {
+        try_sideways_directions(ctx, saved_dir - 1);
+    }
 }
 
 void VoxelSimulator::simulate_gas(VoxelContext &ctx) {
@@ -264,6 +268,7 @@ void VoxelSimulator::simulate_gas(VoxelContext &ctx) {
         saved_dir = (get_voxel_hash(ctx) % horizontal_directions.size()) + 1;
     }
     ctx.voxel.data = saved_dir;
-    // ctx.try_move_sideways(horizontal_directions[saved_dir - 1]); //this works better for lava
+    // ctx.try_move_sideways(horizontal_directions[saved_dir - 1]); //this works
+    // better for lava
     try_sideways_directions(ctx, saved_dir - 1);
 }

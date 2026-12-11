@@ -37,6 +37,8 @@ Application::Application() : voxel_map(terrain_generator), renderer(voxel_map) {
             left_down = (action == GLFW_PRESS);
         } else if (button == GLFW_MOUSE_BUTTON_RIGHT) {
             right_down = (action == GLFW_PRESS);
+        } else if (button == GLFW_MOUSE_BUTTON_MIDDLE) {
+            middle_down = (action == GLFW_PRESS);
         }
     });
 
@@ -192,15 +194,15 @@ int Application::run() {
             Measurement m(stats.voxel_update);
 
             glfwPollEvents();
-            camera.move(
-                window.move_input(), movement_speed / 60.0
-            );
+            camera.move(window.move_input(), movement_speed / 60.0);
 
             // brush logic
             // TODO: add ignite
-            if (!show_settings && (left_down || right_down)) {
-                Voxel vox = left_down ? sand : water;
-                brush.fill(voxel_map, camera.position + camera.front * 20.0f, vox);
+            if (!show_settings && (left_down || right_down || middle_down)) {
+                Voxel vox = left_down ? sand : (right_down ? water : lava);
+                brush.fill(
+                    voxel_map, camera.position + camera.front * 20.0f, vox
+                );
             }
 
             voxel_map.update();

@@ -32,8 +32,10 @@ private:
 
     bool show_settings = false;
 
+    // mouse button state
     bool left_down = false;
     bool right_down = false;
+    bool middle_down = false;
 
     Brush brush;
     Camera camera;
