@@ -19,6 +19,10 @@ driver = "overlay"
 graphroot = "/local/<YOUR_STUDENT_NUMBER>/containers/storage"
 runroot = "/run/user/$(id -u)/containers"
 
+[storage.options.overlay]
+ignore_chown_errors = "true"
+EOF
+
 EOF
 ```
 
