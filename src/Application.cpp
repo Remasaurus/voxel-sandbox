@@ -2,9 +2,10 @@
 #include "Clock.h"
 #include "Log.h"
 #include "voxel/VoxelMap.h"
-#include <chrono>
 
 #include <GLFW/glfw3.h>
+#include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
@@ -41,6 +42,17 @@ Application::Application() : voxel_map(terrain_generator), renderer(voxel_map) {
             right_down = (action == GLFW_PRESS);
         } else if (button == GLFW_MOUSE_BUTTON_MIDDLE) {
             middle_down = (action == GLFW_PRESS);
+        }
+    });
+
+    window.on_scroll([this](double dx, double dy) noexcept {
+        (void)dx;
+        if (!show_settings) {
+            // clamp brush radius between 1 and 20
+            unsigned new_radius = static_cast<unsigned>(
+                std::max(1, static_cast<int>(brush.radius) + static_cast<int>(dy))
+            );
+            brush.radius = new_radius > 20 ? 20 : new_radius;
         }
     });
 
@@ -124,13 +136,13 @@ void Application::render_options_menu() {
         if (ImGui::SliderInt("Tick rate", &tick_rate, 0, 100)) {
 
             if (tick_rate == 0) {
-                tick_time_between = std::chrono::nanoseconds(std::chrono::nanoseconds::max());
+                tick_time_between =
+                    std::chrono::nanoseconds(std::chrono::nanoseconds::max());
             } else {
                 tick_time_between = std::chrono::nanoseconds(1s) / tick_rate;
             }
 
             elapsed_since_tick = std::chrono::nanoseconds(0);
-
         }
 
         ImGui::Checkbox("Heatmap", &renderer.heatmap);
@@ -156,7 +168,9 @@ void Application::render_options_menu() {
     ImGui::Text("Runtime: %.2fs", runtime);
     ImGui::Text("Frame: %.2fms (%.1f FPS)", 1000.0 / framerate, framerate);
     glm::ivec3 chunk_pos = voxel_to_chunk_pos(camera.position);
-    ImGui::Text("Position: (%i, %i, %i)", chunk_pos.x, chunk_pos.y, chunk_pos.z);
+    ImGui::Text(
+        "Position: (%i, %i, %i)", chunk_pos.x, chunk_pos.y, chunk_pos.z
+    );
 
     imgui_stat("Updating", stats.voxel_update);
     imgui_stat("ImGUI", stats.imgui_render_time);
@@ -202,9 +216,7 @@ int Application::run() {
 
             glfwPollEvents();
 
-            camera.move(
-                window.move_input(), movement_speed * dt
-            );
+            camera.move(window.move_input(), movement_speed * dt);
 
             // brush logic
             // TODO: add ignite
@@ -217,7 +229,8 @@ int Application::run() {
                     );
                 }
 
-                elapsed_since_tick += std::chrono::nanoseconds(unsigned(dt * 1'000'000'000));
+                elapsed_since_tick +=
+                    std::chrono::nanoseconds(unsigned(dt * 1'000'000'000));
 
                 if (elapsed_since_tick > tick_time_between) {
                     voxel_map.update();

@@ -30,6 +30,14 @@ void Window::cursor_click_callback(GLFWwindow *window, int button, int action, i
         callback(button, action, mods);
     }
 }
+
+void Window::scroll_callback(GLFWwindow *window, double x_offset, double y_offset) {
+    Window *wnd = static_cast<Window *>(glfwGetWindowUserPointer(window));
+    for (auto &callback : wnd->on_scrolls) {
+        callback(x_offset, y_offset);
+    }
+}
+
 void Window::size_callback(GLFWwindow *window, int width, int height) {
     Window *wnd = static_cast<Window *>(glfwGetWindowUserPointer(window));
 
@@ -86,6 +94,10 @@ void Window::on_mouse_move(std::function<void(double, double)> &&f) {
 
 void Window::on_mouse_click(std::function<void(int, int, int)> &&f) {
     on_mouse_clicks.emplace_back(std::move(f));
+}
+
+void Window::on_scroll(std::function<void(double, double)> &&f) {
+    on_scrolls.emplace_back(std::move(f));
 }
 
 void Window::on_resize(std::function<void(int, int)> &&f) {
@@ -156,6 +168,7 @@ Window::Window() {
     glfwGetCursorPos(window, &old_xpos, &old_ypos);
     glfwSetCursorPosCallback(window, cursor_pos_callback);
     glfwSetMouseButtonCallback(window, cursor_click_callback);
+    glfwSetScrollCallback(window, scroll_callback);
 
     glfwSetFramebufferSizeCallback(window, size_callback);
 

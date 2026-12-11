@@ -25,6 +25,7 @@ public:
     void capture_mouse(bool capture = true) const;
     void on_mouse_move(std::function<void(double, double)> &&f);
     void on_mouse_click(std::function<void(int, int, int)> &&f);
+    void on_scroll(std::function<void(double, double)> &&f);
     void on_resize(std::function<void(int, int)> &&f);
 
     glm::vec3 move_input() const;
@@ -47,6 +48,7 @@ private:
 
     std::vector<std::function<void(double, double)>> on_mouse_moves;
     std::vector<std::function<void(int, int, int)>> on_mouse_clicks;
+    std::vector<std::function<void(double, double)>> on_scrolls;
     std::vector<std::function<void(int, int)>> on_resizes;
 
     static void key_callback(
@@ -57,5 +59,6 @@ private:
     static void
         cursor_click_callback(GLFWwindow *window, int button, int action, int mods);
 
+    static void scroll_callback(GLFWwindow *window, double x_offset, double y_offset);
     static void size_callback(GLFWwindow *window, int width, int height);
 };
